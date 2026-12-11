@@ -26,7 +26,7 @@ npm test
 
 ## 公開預覽
 
-GitHub Pages 會在更新 `main` 或此專案工作分支時自動部署靜態頁面；部署完成後網址為 <https://webberliang.github.io/tea-water-map/>。
+GitHub Pages 會在更新 `main` 時自動部署靜態頁面；合併專案變更後，公開網址為 <https://webberliang.github.io/tea-water-map/>。
 
 ## 資料來源與限制
 
