@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6ed">
+  <meta name="description" content="以互動示意地圖探索台灣飲用水來源的茶水表專案。">
+  <title>茶水表 — 台灣水源地圖</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="src/data.js"></script>
+  <script defer src="src/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="茶水表首頁">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>茶水表</span><span class="brand-divider"></span><span class="brand-subtitle">台灣水源地圖</span>
+      </a>
+      <div class="topbar-right">
+        <span class="status-pill"><i></i> 示範資料・非即時</span>
+        <button class="icon-button menu-button" aria-label="選單" type="button"><span></span><span></span></button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="intro-row" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">FOLLOW YOUR WATER</p>
+          <h1 id="page-title">每一滴水，都有一段旅程。</h1>
+          <p class="intro-text">從河川與水庫出發，看看水怎麼來到你家。</p>
+        </div>
+        <div class="region-switch" role="group" aria-label="選擇示意區域">
+          <button class="region-button active" data-region="hs" type="button"><span class="region-dot"></span>大新竹</button>
+          <button class="region-button" data-region="kh" type="button"><span class="region-dot"></span>高雄</button>
+        </div>
+      </section>
+
+      <section class="map-workspace" aria-label="水源地圖與資訊">
+        <aside class="detail-card" aria-live="polite">
+          <div class="panel-topline">
+            <div><span class="panel-kicker">YOUR WATER STORY</span><h2 id="panel-heading">我家的水</h2></div>
+            <span class="panel-location" id="selected-address">新竹市 東區</span>
+          </div>
+          <div id="detail-panel" class="detail-content"></div>
+        </aside>
+
+        <section class="map-card" id="map-stage" aria-label="互動示意地圖">
+          <div class="map-topbar">
+            <div><span class="map-eyebrow">INTERACTIVE MAP</span><h2 id="map-title">大新竹水源地圖</h2></div>
+            <div class="map-date"><span>資料更新</span><strong id="last-updated">2026.12.12</strong></div>
+          </div>
+          <div class="illustrative-label"><span class="pulse-dot"></span>概念示意・非精確測繪 <span class="label-divider">/</span> <span id="map-area-label">大新竹</span></div>
+          <div class="map-art">
+            <svg class="taiwan-map" viewBox="0 0 760 510" role="img" aria-labelledby="map-svg-title map-svg-desc">
+              <title id="map-svg-title">台灣水源示意圖</title>
+              <desc id="map-svg-desc">以抽象島形、河川線與水庫位置呈現選定區域的水源資訊，並非精確地圖。</desc>
+              <defs>
+                <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#9eae9c" opacity=".28"/></pattern>
+                <filter id="soft"><feGaussianBlur stdDeviation="8"/></filter>
+              </defs>
+              <rect width="760" height="510" fill="url(#dots)"/>
+              <ellipse class="map-glow" cx="375" cy="243" rx="173" ry="206" fill="#d5e5d7" filter="url(#soft)"/>
+              <path class="island-shape" d="M390 52 C419 66 431 99 423 128 C417 152 441 169 435 196 C430 221 451 241 437 270 C426 294 436 318 416 341 C405 362 399 395 380 431 C367 455 347 456 337 432 C326 407 306 387 306 361 C298 335 283 313 296 286 C302 264 280 244 295 220 C307 197 296 172 312 150 C327 129 319 102 340 83 C354 69 373 54 390 52Z"/>
+              <path class="terrain-line" d="M376 86 C394 126 365 157 390 190 C409 222 365 250 382 282 C401 314 352 341 366 375 M347 120 C370 154 339 182 359 213 M403 250 C416 281 387 312 402 333"/>
+              <g class="map-feature" data-layer="rivers">
+                <path class="river-line river-one" d="M381 136 C366 170 401 185 375 213 C352 238 397 257 369 285 C350 304 379 325 360 349"/>
+                <path class="river-line river-two" d="M373 217 C336 224 343 247 313 252"/>
+                <path class="river-line river-three" d="M368 287 C404 293 412 309 431 315"/>
+              </g>
+              <g class="map-feature" data-layer="reservoirs">
+                <circle class="reservoir-mark" cx="376" cy="168" r="9"/><circle class="reservoir-mark" cx="400" cy="306" r="9"/>
+                <text class="map-label" x="396" y="164">水庫</text><text class="map-label" x="420" y="307">水庫</text>
+              </g>
+              <g class="map-feature" data-layer="plants">
+                <rect class="plant-mark" x="356" y="207" width="13" height="13" rx="3"/><rect class="plant-mark" x="390" y="324" width="13" height="13" rx="3"/>
+                <text class="map-label" x="375" y="219">淨水場</text><text class="map-label" x="407" y="338">淨水場</text>
+              </g>
+              <g class="map-selected hs-selected">
+                <circle class="selected-ring" cx="382" cy="169" r="19"/>
+                <path d="M382 156 C376 156 372 160 372 166 C372 173 382 183 382 183 C382 183 392 173 392 166 C392 160 388 156 382 156Z" fill="#dd6d45"/>
+                <text class="selected-label" x="407" y="177">你的水源</text>
+              </g>
+              <g class="map-selected kh-selected">
+                <circle class="selected-ring" cx="400" cy="306" r="19"/>
+                <path d="M400 293 C394 293 390 297 390 303 C390 310 400 320 400 320 C400 320 410 310 410 303 C410 297 406 293 400 293Z" fill="#dd6d45"/>
+                <text class="selected-label" x="423" y="312">你的水源</text>
+              </g>
+              <text class="island-caption" x="292" y="478">TAIWAN · 示意位置</text>
+            </svg>
+            <div class="map-compass" aria-hidden="true"><span>N</span><i>↑</i></div>
+            <div class="map-legend" id="map-legend"><span><i class="legend-river"></i>河川</span><span><i class="legend-reservoir"></i>水庫</span><span><i class="legend-plant"></i>淨水場</span></div>
+          </div>
+          <div class="map-controls">
+            <button id="pause-button" class="map-control" type="button" aria-pressed="false"><span aria-hidden="true">Ⅱ</span><span class="control-label">暫停</span></button>
+            <button id="legend-button" class="map-control" type="button" aria-pressed="true"><span aria-hidden="true">◉</span><span class="control-label">圖例</span></button>
+            <button id="fullscreen-button" class="map-control" type="button"><span aria-hidden="true">⛶</span><span class="control-label">全螢幕</span></button>
+          </div>
+          <button id="hs-detail-button" class="layer-entry" type="button" aria-pressed="false">分層看大新竹 <span aria-hidden="true">↗</span></button>
+          <p class="map-disclaimer">河川、水庫與淨水場位置為抽象示意，非地理座標或供水範圍。</p>
+        </section>
+      </section>
+
+      <nav class="bottom-nav" aria-label="主要導覽">
+        <button type="button" data-tab="my-water" class="active"><span class="nav-icon">⌂</span><span>我家的水</span></button>
+        <button type="button" data-tab="reservoirs"><span class="nav-icon">◒</span><span>水庫水情</span></button>
+        <button type="button" data-tab="layers"><span class="nav-icon">▤</span><span>圖層</span></button>
+        <button type="button" data-tab="stories"><span class="nav-icon">◌</span><span>延伸故事</span></button>
+        <button type="button" data-tab="events"><span class="nav-icon">◷</span><span>事件簿</span></button>
+        <button type="button" data-tab="help"><span class="nav-icon">?</span><span>說明</span></button>
+      </nav>
+    </main>
+    <footer><span>讓水的旅程，看得見。</span><span>TEA WATER MAP <i>•</i> 示範專案</span></footer>
+  </div>
+  <div id="announcer" class="visually-hidden" aria-live="polite"></div>
+</body>
+</html>
