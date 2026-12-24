@@ -1,0 +1,57 @@
+{
+ "updated_at": "2026-12-04T02:16:35+08:00",
+ "source": [
+  {
+   "name": "水庫水情資料（水利署）",
+   "url": "https://data.gov.tw/dataset/45501"
+  },
+  {
+   "name": "水庫每日營運狀況（水利署）",
+   "url": "https://data.gov.tw/dataset/41568"
+  }
+ ],
+ "note": "蓄水率＝有效蓄水量÷有效容量（45501 沒有蓄水率欄位，以 41568 的 capacity 換算）。stale=true 表示本次沒抓到、沿用上一筆。",
+ "color_rule": "蓄水率不可使用綠、黃、橙、紅（資料集規定，避免和水情燈號混淆）",
+ "items": [
+  {
+   "id": "10201",
+   "name": "石門水庫",
+   "storage_10k_m3": 19859.73,
+   "capacity_10k_m3": 20526.0,
+   "pct": 96.8,
+   "water_level_m": 244.22,
+   "observed": "2026-12-04T01:00",
+   "stale": false
+  },
+  {
+   "id": "10401",
+   "name": "寶山水庫",
+   "storage_10k_m3": 495.5,
+   "capacity_10k_m3": 500.83,
+   "pct": 98.9,
+   "water_level_m": 141.51,
+   "observed": "2026-12-03T07:00",
+   "stale": false
+  },
+  {
+   "id": "10405",
+   "name": "寶山第二水庫",
+   "storage_10k_m3": 3266.67,
+   "capacity_10k_m3": 3383.71,
+   "pct": 96.5,
+   "water_level_m": 150.6,
+   "observed": "2026-12-04T00:00",
+   "stale": false
+  },
+  {
+   "id": "10501",
+   "name": "永和山水庫",
+   "storage_10k_m3": 2942.76,
+   "capacity_10k_m3": 2993.43,
+   "pct": 98.3,
+   "water_level_m": 84.68,
+   "observed": "2026-12-04T01:00",
+   "stale": false
+  }
+ ]
+}

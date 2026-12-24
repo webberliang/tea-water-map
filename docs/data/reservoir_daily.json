@@ -1,0 +1,56 @@
+{
+ "updated_at": "2026-12-04T02:16:35+08:00",
+ "source": [
+  {
+   "name": "水庫每日營運狀況（水利署）",
+   "url": "https://data.gov.tw/dataset/41568"
+  }
+ ],
+ "note": "單位：萬立方公尺／日；各水庫管理單位每日 9:30 前登打前一日資料，週六日資料於週一補登。沒登打的水庫不會出現。",
+ "items": [
+  {
+   "date": "2026-12-02",
+   "id": "10401",
+   "name": "寶山水庫",
+   "inflow_10k_m3": 14.23,
+   "withdrawal_10k_m3": 7.19,
+   "release_total_10k_m3": 0.0,
+   "outflow_total_10k_m3": 7.19,
+   "basin_rain_mm": 0.0,
+   "capacity_10k_m3": 500.83
+  },
+  {
+   "date": "2026-12-02",
+   "id": "10501",
+   "name": "永和山水庫",
+   "inflow_10k_m3": 4.4,
+   "withdrawal_10k_m3": 16.5,
+   "release_total_10k_m3": 0.0,
+   "outflow_total_10k_m3": 16.5,
+   "basin_rain_mm": 0.0,
+   "capacity_10k_m3": 2993.43
+  },
+  {
+   "date": "2026-12-03",
+   "id": "10405",
+   "name": "寶山第二水庫",
+   "inflow_10k_m3": 9.83,
+   "withdrawal_10k_m3": 24.75,
+   "release_total_10k_m3": 0.0,
+   "outflow_total_10k_m3": 24.75,
+   "basin_rain_mm": 0.0,
+   "capacity_10k_m3": 3383.71
+  },
+  {
+   "date": "2026-12-03",
+   "id": "10201",
+   "name": "石門水庫",
+   "inflow_10k_m3": 133.35,
+   "withdrawal_10k_m3": 61.0,
+   "release_total_10k_m3": 72.18,
+   "outflow_total_10k_m3": 133.18,
+   "basin_rain_mm": 0.0,
+   "capacity_10k_m3": 20526.0
+  }
+ ]
+}

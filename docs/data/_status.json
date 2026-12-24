@@ -1,0 +1,32 @@
+{
+ "run_at": "2026-12-04T02:16:35+08:00",
+ "sources": {
+  "reservoirs": {
+   "ok": true,
+   "records": 4
+  },
+  "reservoir_daily": {
+   "ok": true,
+   "records": 4
+  },
+  "water_alert": {
+   "ok": true,
+   "records": 52
+  },
+  "daily_use": {
+   "ok": true,
+   "records": 10
+  },
+  "news_pending": {
+   "ok": true,
+   "records": 103
+  },
+  "water_quality": {
+   "ok": true,
+   "records": 0
+  }
+ },
+ "warnings": [],
+ "wra_method": "http",
+ "failed": []
+}

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大新竹自來水知識圖譜</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work：給一般讀者看的技術圖，像水公司的系統圖，精確、有層次
+   IDEA 自來水系統圖：從山上的集水區一路往右流到水龍頭，每一欄是一個環節
+   PICTURE 九欄分層的關係網，曲線是關係；點一個節點，往下游或往上游把連鎖路徑點亮
+   COLOUR 白底、深水藍 #0b4f6c 為主色帶，青綠 #3f7f7c 輔助，紅 #c93a32 只標污染與連鎖影響
+   TYPE Noto Sans TC 700 標題＋Noto Sans TC 400 內文
+   LAYOUT 桌機：深藍標題帶（標題、發現、情境按鈕）→ 全寬圖譜 → 兩欄（節點細節｜分析結果）→ 排名長條 → 資料來源；手機：同順序單欄，圖譜可左右捲 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c171c);--ink:light-dark(#14212a,#e3ebef);--mute:light-dark(#5b6b75,#9fb0b9);--line:light-dark(#d9e1e5,#24353d);--panel:light-dark(#f3f7f8,#12232a);--deep:#0b4f6c;--teal:light-dark(#3f7f7c,#6fb3ae);--hot:light-dark(#c93a32,#ff7a6e);--edge:light-dark(#9aa9b1,#4f646e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.4vw,44px) max(4vw,16px)}
+.top{background:var(--deep);color:#eef6f8}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
+.lead{font-size:17px;max-width:62em;margin:0 0 16px;color:#d6e8ee}
+.lead b{color:#fff}
+.figs{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 18px}
+.figs div{font-size:14px;color:#bcd8e0}.figs b{display:block;font-size:26px;color:#fff;line-height:1.1;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:inherit;font-size:15px;border:1px solid #6fa3b5;background:transparent;color:#fff;border-radius:22px;padding:8px 14px;min-height:44px;cursor:pointer}
+.chips button:hover,.chips button[aria-pressed=true]{background:#fff;color:var(--deep)}
+.chips button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,g.n:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 10px}
+.tools label{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px;white-space:nowrap}
+input,select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+select{width:15em;max-width:100%}
+#q{width:15em}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.legend button{font:inherit;font-size:13px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:16px;padding:4px 10px;min-height:34px;cursor:pointer}
+.legend button[aria-pressed=false]{opacity:.42;text-decoration:line-through}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.legend svg{width:30px;height:10px}
+.gw{overflow-x:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:8px 0 0}
+#g{display:block}
+#g text{font-size:13px;fill:var(--ink);pointer-events:none}
+#g .hd{font-size:13px;font-weight:700;fill:var(--mute)}
+g.n{cursor:pointer}g.n rect{stroke-width:1.2}
+g.n.sel rect{stroke-width:3}
+g.n.dim,path.dim{opacity:.16}
+path.e{fill:none}
+path.e.hi{stroke:var(--hot)!important;opacity:1;stroke-width:2.2}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px}
+.card{background:var(--panel);border-radius:10px;padding:18px 20px}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px}
+h3{font-size:16px;margin:16px 0 6px}
+.k{color:var(--mute);font-size:14px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:15px}
+dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.acts button{font:inherit;font-size:15px;border:0;border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer;background:var(--deep);color:#fff}
+.acts button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+ul.rel{list-style:none;padding:0;margin:6px 0;font-size:15px}
+ul.rel li{padding:5px 0;border-bottom:1px solid var(--line)}
+ul.rel button,.lk{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px}
+.tag{display:inline-block;font-size:13px;border-radius:10px;padding:0 8px;margin-left:6px;background:color-mix(in srgb,var(--edge) 22%,transparent);white-space:nowrap}
+.tag.review,.tag.edge{background:color-mix(in srgb,var(--hot) 18%,transparent)}
+.chain{font-size:15px;line-height:1.9}
+.chain .arr{color:var(--mute);margin:0 4px;white-space:nowrap}
+.grp{margin:10px 0}.grp b{font-size:15px}
+.bars{display:grid;gap:6px;margin:10px 0}
+.bar{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:15px}
+.bar button{font:inherit;text-align:left;background:none;border:0;color:var(--ink);cursor:pointer;padding:4px 0;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px}
+.bar .tr{height:16px;background:var(--panel);border-radius:3px}
+.bar .tr i{display:block;height:100%;background:var(--hot);border-radius:3px}
+.bar .tr i.unc{background:repeating-linear-gradient(135deg,var(--hot) 0 6px,color-mix(in srgb,var(--hot) 45%,transparent) 6px 12px)}
+.bar span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ds{display:flex;flex-wrap:wrap;gap:6px}
+.ds button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;min-height:40px;cursor:pointer;text-align:left}
+.ds button[aria-pressed=true]{border-color:var(--deep);box-shadow:inset 0 0 0 2px var(--deep)}
+.fine{font-size:14px;color:var(--mute)}
+a{color:inherit}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) 6em}.bar .tr{grid-column:1/-1;grid-row:2}#q,.tools select{flex:1 1 auto;min-width:0;width:auto}.tools label{flex:1 1 100%}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <h1>大新竹自來水知識圖譜</h1>
+  <p class="lead" id="lead">把「茶水表」用到的資料串成一張關係網：從集水區、河川、取水口、水庫、淨水場，一路連到鄉鎮和飲品。點任何一個節點，可以往下游看連鎖影響，或往上游追溯來源。</p>
+  <div class="figs" id="figs"></div>
+  <div class="chips" id="presets" aria-label="情境"></div>
+</div></header>
+
+<main>
+<section class="band" style="padding-bottom:12px"><div class="wrap">
+  <div class="tools">
+    <label for="q">找節點 <input id="q" list="names" placeholder="例如：竹北市、隆恩堰" autocomplete="off"></label>
+    <label for="pa">兩點之間的關係 <select id="pa"></select></label>
+    <label for="pb">到 <select id="pb"></select></label>
+    <div class="acts" style="margin:0"><button type="button" id="go">找路徑</button><button type="button" class="alt" id="clr">清除</button></div>
+  </div>
+  <datalist id="names"></datalist>
+  <div class="legend" id="lgT" aria-label="節點類型（點一下開關）"></div>
+  <div class="legend" id="lgC" aria-label="關係可信度（點一下開關）"></div>
+</div>
+<div class="gw" id="gw"><svg id="g" role="img" aria-label="知識圖譜：九欄分層的節點與關係"></svg></div>
+<div class="wrap"><p class="hint" id="hint">圖是由左往右流的：左邊的東西在右邊的上游。線條越淡、越斷續，代表關係越不確定。</p></div>
+</section>
+
+<section class="band" style="padding-top:12px"><div class="wrap cols">
+  <div class="card" id="detail"></div>
+  <div class="card" id="result"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>哪些上游節點，往下游連到最多村里？</h2>
+  <p class="fine">沿著水流方向的關係往下走，經過集水範圍、取水口、水庫、淨水場，數到最後連到的村里（依台水供水轄區，含待確認的村里）。斜紋代表第一步就不確定（邊界附近或待審）。點名稱看完整路徑。</p>
+  <div class="bars" id="bars"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>資料來源</h2>
+  <p class="fine">點一個來源，圖上會標出用到它的節點和關係。</p>
+  <div class="ds" id="ds"></div>
+  <p class="fine" id="notes"></p>
+</div></section>
+</main>
+
+<script>
+{
+const TC = {park:'#c26a2e',event:'#c93a32',site:'#8a3f86',catch:'#3f7f7c',zone:'#5f8a2e',dzone:'#2e8a9e',canal:'#8a9a2a',river:'#2f6fb0',ground:'#7a6540',station:'#6f8396',intake:'#1f4e79',reservoir:'#2f8fd0',plant:'#0b4f6c',support:'#8a6bb0',system:'#5a6670',town:'#4a5560',drink:'#a87a12'};
+const DASH = {official:'',calc:'',edge:'4 4',infer:'6 4',schematic:'2 4',review:'5 3 1 3',building:'9 4 2 4',history:'2 3'};
+const WID = {official:1.6,calc:1.6,edge:1.2,infer:1.3,schematic:1.3,review:1.3,building:1.4,history:1.2};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let K, N, E, OUT, IN, layout = null, lastW = 0;
+const S = {sel:null, mode:null, reach:null, path:null, ds:null, hideT:new Set(['station']), hideC:new Set(), preset:null};
+
+const vis = n => n && !S.hideT.has(n.type);
+const evis = e => vis(N[e.s]) && vis(N[e.t]) && !S.hideC.has(e.conf);
+const tname = t => K.types[t];
+
+function build(){
+  N = {}; K.nodes.forEach(n => N[n.id] = n);
+  E = K.edges.map((e, i) => ({...e, i}));
+  OUT = {}; IN = {};
+  E.forEach(e => { (OUT[e.s] ??= []).push(e); (IN[e.t] ??= []).push(e); });
+}
+
+/* 分層排版：每一欄先依鄰居的平均位置排序（重心法），再把高度往鄰居靠、保持最小間距 */
+function doLayout(W){
+  const cols = K.layers.map(() => []);
+  K.nodes.filter(vis).forEach(n => cols[n.layer].push(n));
+  const typeOrder = Object.keys(TC);
+  cols.forEach(c => c.sort((a, b) => typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type) || a.name.localeCompare(b.name, 'zh-Hant')));
+  const pos = {};
+  const setIdx = () => cols.forEach(c => c.forEach((n, i) => pos[n.id] = i));
+  setIdx();
+  const nb = (n, dir) => (dir > 0 ? (IN[n.id] || []).map(e => e.s) : (OUT[n.id] || []).map(e => e.t)).filter(id => vis(N[id]) && N[id].layer !== n.layer);
+  for (let it = 0; it < 8; it++) {
+    const order = it % 2 ? [...cols.keys()].reverse() : [...cols.keys()];
+    const dir = it % 2 ? -1 : 1;
+    order.forEach(ci => {
+      const c = cols[ci];
+      const bc = new Map(c.map(n => { const L = nb(n, dir); return [n.id, L.length ? L.reduce((s, id) => s + pos[id], 0) / L.length : pos[n.id]]; }));
+      c.sort((a, b) => bc.get(a.id) - bc.get(b.id));
+      c.forEach((n, i) => pos[n.id] = i);
+    });
+  }
+  const GAP = 27, TOP = 54, padL = 46, padR = 14;
+  const cw = (W - padL - padR) / K.layers.length;
+  // 每一欄內部等距排列，整欄只上下平移：往鄰居的平均高度靠，但不超出最高那一欄的範圍
+  const rows = Math.max(...cols.map(c => c.length));
+  const y = {}, off = cols.map(c => (rows - c.length) * GAP / 2);
+  const put = () => cols.forEach((c, ci) => c.forEach((n, i) => y[n.id] = TOP + off[ci] + i * GAP));
+  put();
+  const nbAll = n => [...(IN[n.id] || []).map(e => e.s), ...(OUT[n.id] || []).map(e => e.t)].filter(id => vis(N[id]) && N[id].layer !== n.layer);
+  for (let it = 0; it < 10; it++) {
+    cols.forEach((c, ci) => {
+      const d = []; c.forEach((n, i) => { const L = nbAll(n); if (L.length) d.push(L.reduce((s, id) => s + y[id], 0) / L.length - (TOP + i * GAP)); });
+      if (d.length) off[ci] = Math.min(Math.max(d.reduce((a, b) => a + b, 0) / d.length, 0), (rows - c.length) * GAP);
+      c.forEach((n, i) => y[n.id] = TOP + off[ci] + i * GAP);
+    });
+  }
+  const P = {};
+  cols.forEach((c, ci) => c.forEach(n => P[n.id] = {x: padL + ci * cw + 4, y: y[n.id], w: cw - 16}));
+  const H = Math.max(...Object.values(P).map(p => p.y)) + 40;
+  return {P, H, cw, padL};
+}
+
+function cut(s, w){ let o = '', acc = 0; for (const ch of s) { acc += ch.charCodeAt(0) > 255 ? 13.2 : 7.4; if (acc > w) return o + '…'; o += ch; } return o; }
+
+function draw(){
+  const W = Math.max($('gw').clientWidth, 1240);
+  if (!layout || W !== lastW) { layout = doLayout(W); lastW = W; }
+  const {P, H, cw, padL} = layout, svg = $('g');
+  svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const on = S.reach || S.path || S.ds;
+  const hiN = on ? on.nodes : null, hiE = on ? on.edges : null;
+  let s = '<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--edge)"/></marker><marker id="arh" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--hot)"/></marker></defs>';
+  K.layers.forEach((l, i) => { s += `<text class="hd" x="${padL + i * cw + 6}" y="24">${esc(l)}</text>`; });
+  E.filter(evis).forEach(e => {
+    const a = P[e.s], b = P[e.t]; if (!a || !b) return;
+    let d;
+    if (N[e.s].layer === N[e.t].layer) { const x = a.x, k = 30 + Math.min(40, Math.abs(b.y - a.y) / 4); d = `M${x} ${a.y}C${x - k} ${a.y},${x - k} ${b.y},${x} ${b.y}`; }
+    else { const x1 = a.x + a.w, x2 = b.x, m = (x2 - x1) / 2; d = `M${x1} ${a.y}C${x1 + m} ${a.y},${x2 - m} ${b.y},${x2} ${b.y}`; }
+    const hi = hiE && hiE.has(e.i), dim = hiE && !hi;
+    const col = e.flow ? 'var(--edge)' : 'color-mix(in srgb,var(--edge) 55%,transparent)';
+    s += `<path class="e${hi ? ' hi' : ''}${dim ? ' dim' : ''}" d="${d}" stroke="${col}" stroke-width="${WID[e.conf] || 1.3}" stroke-dasharray="${DASH[e.conf] || ''}" marker-end="url(#${hi ? 'arh' : 'ar'})"><title>${esc(N[e.s].name)} → ${esc(e.rel)} → ${esc(N[e.t].name)}（${esc(K.conf[e.conf])}）</title></path>`;
+  });
+  K.nodes.filter(vis).forEach(n => {
+    const p = P[n.id], c = TC[n.type], sel = S.sel === n.id, dim = hiN && !hiN.has(n.id);
+    const hop = S.reach && S.reach.hop.get(n.id);
+    s += `<g class="n${sel ? ' sel' : ''}${dim ? ' dim' : ''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="${esc(tname(n.type) + '：' + n.name)}">`
+      + `<rect x="${p.x}" y="${p.y - 11}" width="${p.w}" height="22" rx="11" fill="color-mix(in srgb,${c} ${sel ? 34 : 13}%,var(--bg))" stroke="${hiN && hiN.has(n.id) && !sel ? 'var(--hot)' : c}"${n.status === 'building' || n.review ? ' stroke-dasharray="4 3"' : ''}/>`
+      + `<circle cx="${p.x + 11}" cy="${p.y}" r="4" fill="${c}"/>`
+      + `<text x="${p.x + 21}" y="${p.y + 4.5}">${esc(cut(n.short || n.name, p.w - 28))}</text>`
+      + `<title>${esc(tname(n.type))}：${esc(n.name)}${n.sub ? '（' + esc(n.sub) + '）' : ''}${hop > 0 ? `
+從起點算第 ${hop} 步` : ''}</title></g>`;
+  });
+  svg.innerHTML = s;
+}
+
+/* 沿水流方向的連鎖：dir=1 往下游、-1 往上游；只走 flow 關係 */
+function walk(start, dir){
+  const hop = new Map([[start, 0]]), par = new Map(), q = [start], edges = new Set();
+  while (q.length) {
+    const u = q.shift();
+    for (const e of (dir > 0 ? OUT[u] : IN[u]) || []) {
+      if (!e.flow || !evis(e)) continue;
+      const v = dir > 0 ? e.t : e.s;
+      edges.add(e.i);
+      if (!hop.has(v)) { hop.set(v, hop.get(u) + 1); par.set(v, e); q.push(v); }
+    }
+  }
+  return {hop, par, nodes: new Set(hop.keys()), edges, dir, start};
+}
+function chainTo(r, id){
+  const out = []; let v = id;
+  while (v !== r.start) { const e = r.par.get(v); out.unshift(e); v = r.dir > 0 ? e.s : e.t; }
+  return out;
+}
+function villages(nodesSet){
+  const all = new Set(), off = new Set(), towns = new Map();
+  for (const id of nodesSet) for (const [code, v, tid, k] of K.plant_villages[id] || []) {
+    all.add(code); if (k === 'official') off.add(code);
+    if (!towns.has(tid)) towns.set(tid, new Set()); towns.get(tid).add(code);
+  }
+  return {all, off, towns};
+}
+function shortest(a, b){
+  const par = new Map([[a, null]]), q = [a];
+  while (q.length) {
+    const u = q.shift(); if (u === b) break;
+    for (const e of [...(OUT[u] || []), ...(IN[u] || [])]) {
+      if (!evis(e)) continue;
+      const v = e.s === u ? e.t : e.s;
+      if (!par.has(v)) { par.set(v, e); q.push(v); }
+    }
+  }
+  if (!par.has(b)) return null;
+  const steps = []; let v = b;
+  while (v !== a) { const e = par.get(v); steps.unshift({e, from: e.s === v ? e.t : e.s, to: v}); v = steps[0].from; }
+  return steps;
+}
+
+const nb = id => `<button type="button" class="lk" data-go="${esc(id)}">${esc(N[id].name)}</button>`;
+const ctag = c => `<span class="tag ${esc(c)}">${esc(K.conf[c])}</span>`;
+function chainHTML(es, start){
+  if (!es.length) return '';
+  return `<div class="chain">${nb(start)}${es.map(e => `<span class="arr">—${esc(e.rel)}→</span>${nb(e.t)}${e.conf !== 'official' ? ctag(e.conf) : ''}`).join('')}</div>`;
+}
+
+function showDetail(id){
+  const n = N[id];
+  if (!n) { $('detail').innerHTML = '<h2>還沒選節點</h2><p class="k">點圖上的任何一個節點，這裡會列出它的資料和所有關係。</p>'; return; }
+  const rel = (L, dir) => L.map(e => `<li>${dir > 0 ? '→ ' + esc(e.rel) + ' → ' + nb(e.t) : nb(e.s) + ' → ' + esc(e.rel) + ' →'}${ctag(e.conf)}${e.note ? `<br><span class="k">${esc(e.note)}</span>` : ''}</li>`).join('');
+  const src = n.src.map(sid => K.datasets.find(d => d.id === sid)).filter(Boolean);
+  $('detail').innerHTML = `<p class="k">${esc(tname(n.type))}${n.sub ? '・' + esc(n.sub) : ''}</p><h2>${esc(n.name)}</h2>`
+    + (n.info.filter(r => r[1]).length ? `<dl>${n.info.filter(r => r[1]).map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>` : '')
+    + `<div class="acts"><button type="button" data-act="down">往下游：連鎖影響</button><button type="button" data-act="up">往上游：追溯來源</button><button type="button" class="alt" data-act="a">設為路徑起點</button></div>`
+    + ((IN[id] || []).length ? `<h3>上游／指向它的關係</h3><ul class="rel">${rel(IN[id], -1)}</ul>` : '')
+    + ((OUT[id] || []).length ? `<h3>下游／它指向的關係</h3><ul class="rel">${rel(OUT[id], 1)}</ul>` : '')
+    + (src.length ? `<p class="fine">資料來源：${src.map(d => d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.name)}</a>` : esc(d.name)).join('、')}</p>` : '');
+}
+
+function showReach(r){
+  const n = N[r.start], others = [...r.hop.keys()].filter(id => id !== r.start);
+  if (!others.length) { $('result').innerHTML = `<h2>${esc(n.name)}</h2><p>${r.dir > 0 ? '沿水流方向往下游，沒有連到其他節點。' : '沿水流方向往上游，沒有連到其他節點。'}</p>`; return; }
+  const byType = {};
+  others.forEach(id => (byType[N[id].type] ??= []).push(id));
+  const ord = Object.keys(TC);
+  let h = `<p class="k">${r.dir > 0 ? '往下游的連鎖影響' : '往上游追溯來源'}</p><h2>${esc(n.name)}${r.dir > 0 ? '往下游連到' : '的上游有'} ${others.length} 個節點</h2>`;
+  if (r.dir > 0) {
+    const vs = villages(r.nodes);
+    if (vs.all.size) h += `<p>經過的淨水場供水給 <b>${vs.all.size}</b> 個村里（其中 ${vs.off.size} 個是台水公開的官方對應，其餘待確認）${r.nodes.has('tw-ml') || r.nodes.has('tw-ty') ? '，另外連到大新竹以外的供水地區' : ''}。</p>`;
+    const unc = [...r.edges].map(i => E[i]).filter(e => ['edge', 'review', 'infer', 'schematic', 'building'].includes(e.conf));
+    if (unc.length) h += `<p class="fine">這條連鎖裡有 ${unc.length} 段關係不是確定的（${[...new Set(unc.map(e => K.conf[e.conf]))].join('、')}），圖上以斷續線表示。</p>`;
+  } else {
+    const pol = others.filter(id => N[id].layer === 0);
+    if (pol.length) h += `<p>上游有 <b>${pol.length}</b> 個潛在污染源或土地使用：${pol.map(nb).join('、')}。出現在上游不代表一定排放到這條河或影響水質。</p>`;
+  }
+  ord.filter(t => byType[t]).forEach(t => {
+    h += `<div class="grp"><b>${esc(tname(t))}</b>（${byType[t].length}）<br>${byType[t].sort((a, b) => r.hop.get(a) - r.hop.get(b)).map(id => `${nb(id)}<span class="k">（${r.hop.get(id)} 步）</span>`).join('、')}</div>`;
+  });
+  const far = others.filter(id => N[id].type === (r.dir > 0 ? 'town' : 'catch'))[0] || others[others.length - 1];
+  h += `<h3>一條完整路徑示例</h3>${chainHTML(r.dir > 0 ? chainTo(r, far) : chainTo(r, far).reverse(), r.dir > 0 ? r.start : far)}`;
+  $('result').innerHTML = h;
+}
+
+function showPath(a, b, steps){
+  if (!steps) { $('result').innerHTML = `<h2>找不到路徑</h2><p>在目前顯示的節點與關係裡，${esc(N[a].name)} 和 ${esc(N[b].name)} 之間沒有連線。試著打開被關掉的類型或可信度。</p>`; return; }
+  // 整條都是逆著關係方向走（終點在起點的上游）：改成從上游往下游順著讀
+  const back = steps.every(st => st.e.s === st.to);
+  const seq = back ? [...steps].reverse().map(st => ({e: st.e, from: st.to, to: st.from})) : steps;
+  $('result').innerHTML = `<p class="k">兩點之間的關係</p><h2>${esc(N[a].name)} 和 ${esc(N[b].name)} 隔 ${steps.length} 步</h2>${back ? `<p>${esc(N[b].name)} 在 ${esc(N[a].name)} 的上游，從上游往下讀：</p>` : ''}<ol class="chain" style="padding-left:1.2em">`
+    + seq.map(st => `<li>${nb(st.from)} <span class="arr">${st.e.s === st.from ? '—' + esc(st.e.rel) + '→' : '←' + esc(st.e.rel) + '—'}</span> ${nb(st.to)}${ctag(st.e.conf)}</li>`).join('')
+    + `</ol><p class="fine">箭頭是關係的方向；方向相反的那一段表示「被」對方指向（例如兩者共用同一個上游）。最短路徑只找一條，不代表唯一的關係。</p>`;
+}
+
+function select(id, mode){
+  S.sel = id; S.mode = mode || null; S.path = null; S.ds = null; S.reach = null;
+  if (mode === 'down' || mode === 'up') { S.reach = walk(id, mode === 'down' ? 1 : -1); showReach(S.reach); }
+  else if (id) $('result').innerHTML = `<p class="k">分析</p><h2>要看什麼？</h2><p>按左邊的「往下游：連鎖影響」，看 ${esc(N[id].name)} 出事時會牽動誰；按「往上游：追溯來源」，看它的水從哪裡來、上游有哪些潛在污染源。</p>`;
+  showDetail(id); draw(); syncPresets();
+}
+function runPath(a, b){
+  if (!a || !b || a === b) return;
+  const st = shortest(a, b);
+  S.sel = a; S.reach = null; S.ds = null; S.mode = 'path';
+  S.path = st ? {nodes: new Set([a, ...st.map(x => x.to)]), edges: new Set(st.map(x => x.e.i))} : null;
+  $('pa').value = a; $('pb').value = b;
+  showDetail(a); showPath(a, b, st); draw(); syncPresets();
+}
+
+const byName = nm => K.nodes.find(n => n.name === nm)?.id;
+const PRESETS = [
+  {t:'隆恩堰停止取水，誰會受影響？', f:() => select('i-longen', 'down')},
+  {t:'五華工業區在哪些取水口上游？', f:() => select('P08', 'down')},
+  {t:'竹北市的水從哪裡來？', f:() => select(byName('竹北市'), 'up')},
+  {t:'赫曼咖啡和五華工業區的關係', f:() => runPath('d-hm', 'P08')},
+  {t:'石門水庫怎麼支援新竹？', f:() => select('r-10201', 'down')},
+];
+function syncPresets(){ [...$('presets').children].forEach((b, i) => b.setAttribute('aria-pressed', S.preset === i)); }
+
+function rank(){
+  const rows = K.nodes.filter(n => n.layer === 0).map(n => {
+    const r = walk(n.id, 1), v = villages(r.nodes);
+    const first = (OUT[n.id] || []).filter(e => e.flow);
+    const unc = first.length && first.every(e => ['edge', 'review', 'infer'].includes(e.conf));
+    const intakes = [...r.nodes].filter(id => N[id].type === 'intake').map(id => N[id].name);
+    return {n, cnt: v.all.size, unc, intakes};
+  }).filter(x => x.cnt).sort((a, b) => b.cnt - a.cnt || a.unc - b.unc);
+  const mx = Math.max(...rows.map(x => x.cnt), 1);
+  $('bars').innerHTML = rows.map(x => `<div class="bar"><button type="button" data-go="${esc(x.n.id)}" data-mode="down">${esc(x.n.name)}</button><div class="tr"><i class="${x.unc ? 'unc' : ''}" style="width:${(x.cnt / mx * 100).toFixed(1)}%"></i></div><span>${x.cnt} 個村里</span></div>`).join('');
+  return rows;
+}
+
+function init(){
+  build();
+  const cnt = c => K.edges.filter(e => e.conf === c).length;
+  $('figs').innerHTML = [[K.nodes.length, '個節點'], [K.edges.length, '條關係'], [cnt('official'), '條官方資料'], [cnt('calc'), '條本站計算'], [K.edges.length - cnt('official') - cnt('calc'), '條推估、示意、待審或興建中']]
+    .map(([v, l]) => `<div><b>${v}</b>${l}</div>`).join('');
+  $('presets').innerHTML = PRESETS.map((p, i) => `<button type="button" data-p="${i}">${esc(p.t)}</button>`).join('');
+  const opts = '<option value="">選節點</option>' + Object.keys(TC).map(t => { const L = K.nodes.filter(n => n.type === t); return L.length ? `<optgroup label="${esc(tname(t))}">${L.map(n => `<option value="${esc(n.id)}">${esc(n.name)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  $('pa').innerHTML = opts; $('pb').innerHTML = opts;
+  $('names').innerHTML = K.nodes.map(n => `<option value="${esc(n.name)}">`).join('');
+  $('lgT').innerHTML = Object.keys(TC).filter(t => K.nodes.some(n => n.type === t)).map(t => `<button type="button" data-t="${t}" aria-pressed="${!S.hideT.has(t)}"><i style="background:${TC[t]}"></i>${esc(tname(t))} ${K.nodes.filter(n => n.type === t).length}</button>`).join('');
+  $('lgC').innerHTML = Object.keys(K.conf).filter(c => K.edges.some(e => e.conf === c)).map(c => `<button type="button" data-c="${c}" aria-pressed="true"><svg viewBox="0 0 30 10"><line x1="0" y1="5" x2="30" y2="5" stroke="currentColor" stroke-width="2" stroke-dasharray="${DASH[c]}"/></svg>${esc(K.conf[c])} ${cnt(c)}</button>`).join('');
+  $('ds').innerHTML = K.datasets.map(d => `<button type="button" data-ds="${esc(d.id)}" aria-pressed="false">${esc(d.name)}</button>`).join('');
+  const sk = K.notes.skipped_sites || [];
+  $('notes').textContent = K.notes.text + (sk.length ? `另有 ${sk.length} 處仍列管的污染場址不在任何取水口集水範圍或保護區裡，沒有畫進圖：${sk.join('、')}。` : '') + `整理日期 ${K.built}。`;
+  const rows = rank();
+  const top = rows.find(x => !x.unc);
+  if (top) $('lead').innerHTML = `把「茶水表」用到的資料串成一張關係網。沿水流方向往下算，<b>${esc(top.n.name)}</b>位在${esc(top.intakes.join('、'))}的上游，間接連到 <b>${top.cnt}</b> 個村里的自來水。點任何節點，可以看連鎖影響或追溯來源。`;
+  S.preset = 1; PRESETS[1].f();
+}
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('button, g.n'); if (!t) return;
+  if (t.matches('g.n')) { S.preset = null; select(t.dataset.id, S.mode === 'up' || S.mode === 'down' ? S.mode : null); return; }
+  if (t.dataset.p != null) { S.preset = +t.dataset.p; PRESETS[S.preset].f(); return; }
+  if (t.dataset.go) { S.preset = null; select(t.dataset.go, t.dataset.mode || (S.mode === 'up' || S.mode === 'down' ? S.mode : null)); if (t.closest('#bars')) $('gw').scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+  if (t.dataset.act) { S.preset = null; if (t.dataset.act === 'a') { $('pa').value = S.sel; $('pb').focus(); } else select(S.sel, t.dataset.act); return; }
+  if (t.dataset.t) { const k = t.dataset.t; S.hideT.has(k) ? S.hideT.delete(k) : S.hideT.add(k); t.setAttribute('aria-pressed', !S.hideT.has(k)); layout = null; refresh(); return; }
+  if (t.dataset.c) { const k = t.dataset.c; S.hideC.has(k) ? S.hideC.delete(k) : S.hideC.add(k); t.setAttribute('aria-pressed', !S.hideC.has(k)); refresh(); return; }
+  if (t.dataset.ds) {
+    const id = t.dataset.ds, was = S.ds && S.ds.id === id;
+    document.querySelectorAll('#ds button').forEach(b => b.setAttribute('aria-pressed', !was && b.dataset.ds === id));
+    S.reach = null; S.path = null; S.ds = was ? null : {id, nodes: new Set(K.nodes.filter(n => n.src.includes(id)).map(n => n.id)), edges: new Set(E.filter(e => e.src.includes(id)).map(e => e.i))};
+    if (S.ds) E.filter(e => S.ds.edges.has(e.i)).forEach(e => { S.ds.nodes.add(e.s); S.ds.nodes.add(e.t); });
+    draw(); return;
+  }
+  if (t.id === 'go') { S.preset = null; runPath($('pa').value, $('pb').value); return; }
+  if (t.id === 'clr') { S.preset = null; S.sel = null; S.mode = null; S.reach = S.path = S.ds = null; showDetail(null); $('result').innerHTML = '<h2>分析結果</h2><p class="k">選一個節點，再按「往下游」或「往上游」；或在上面選兩個節點找路徑。</p>'; draw(); syncPresets(); }
+});
+document.addEventListener('keydown', ev => { const g = ev.target.closest && ev.target.closest('g.n'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); g.dispatchEvent(new MouseEvent('click', {bubbles: true})); } });
+$('q').addEventListener('change', () => { const id = byName($('q').value.trim()); if (id) { S.preset = null; if (S.hideT.has(N[id].type)) { S.hideT.delete(N[id].type); layout = null; document.querySelector(`#lgT [data-t="${N[id].type}"]`)?.setAttribute('aria-pressed', 'true'); } select(id, null); } });
+function refresh(){ if (S.mode === 'path') runPath($('pa').value, $('pb').value); else if (S.sel) select(S.sel, S.mode); else draw(); }
+const ro = new ResizeObserver(() => { if (K && $('gw').clientWidth !== lastW) draw(); });
+
+fetch('kg.json').then(r => r.json()).then(j => { K = j; init(); ro.observe($('gw')); })
+  .catch(err => { $('detail').innerHTML = '<h2>讀不到圖譜資料</h2><p class="k">kg.json 沒有載入成功：' + esc(err.message) + '</p>'; });
+}
+</script>
+</body>
+</html>

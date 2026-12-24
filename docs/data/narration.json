@@ -1,0 +1,218 @@
+{
+ "updated_at": "2026-12-05",
+ "note": "設施語音導覽講稿，每則約 60～70 字。audio 是用 Windows 內建 Microsoft Hanhan（SAPI）預錄的音檔（scripts/build_narration_audio.ps1 錄 WAV → scripts/narration_wav2mp3.py 轉 MP3），長度 16.7～19.5 秒；改稿後要重跑該腳本。音檔播不出來時，網頁改用瀏覽器內建語音朗讀。",
+ "items": {
+  "i-longen": {
+   "name": "隆恩堰",
+   "script": "隆恩堰是新竹市自來水的主要取水口。前身是清朝康熙年間王世傑開的四百甲圳，後來收歸官府，改名隆恩圳。一九九八年改建成攔河堰，引頭前溪水到第二淨水場。",
+   "sources": [
+    {
+     "label": "監察院調查報告（隆恩堰 87 年改建）",
+     "url": "https://cybsbox.cy.gov.tw/CYBSBoxSSL/edoc/download/37574"
+    },
+    {
+     "label": "陽明交大客家文化學院（四百甲圳改隆恩圳）",
+     "url": "https://hakka.nycu.edu.tw/download/152"
+    }
+   ],
+   "audio": "audio/narr/i-longen.mp3",
+   "dur": 18.0
+  },
+  "twc3-2": {
+   "name": "第二淨水場",
+   "script": "第二淨水場接隆恩堰引來的頭前溪水，設計每天出水十六萬噸。河水在這裡沉澱、過濾、消毒，再送到新竹市、竹北、湖口和竹科。南寮海淡廠完工後，淡化水也會送來這裡。",
+   "sources": [
+    {
+     "label": "台水三區〈淨水場簡介〉",
+     "url": "https://www.water.gov.tw/"
+    },
+    {
+     "label": "水利署 新竹海淡廠公聽會資料",
+     "url": "https://www-ws.wra.gov.tw/001/Upload/435/relfile/10159/13062/6d653ba2-f67b-4e92-9bd8-59a463c850a4.pdf"
+    }
+   ],
+   "audio": "audio/narr/twc3-2.mp3",
+   "dur": 19.0
+  },
+  "twc3-1": {
+   "name": "第一淨水場",
+   "script": "第一淨水場在十八尖山旁。一九二九年，日治時期的新竹水道就把伏流水抽上十八尖山，再靠高低落差流進市區。現在這裡的原水由第二淨水場轉送，主要供應北區。",
+   "sources": [
+    {
+     "label": "新竹市文化局 新竹水道取水口展示館",
+     "url": "https://n.yam.com/Article/20200813410471"
+    },
+    {
+     "label": "台水三區（原水由第二淨水場轉送）",
+     "url": "https://www.water.gov.tw/"
+    }
+   ],
+   "audio": "audio/narr/twc3-1.mp3",
+   "dur": 18.2
+  },
+  "twc3-3": {
+   "name": "湳雅淨水場",
+   "script": "湳雅淨水場一九七一年設立，取頭前溪河床下的伏流水，供應湖口和新豐。新竹缺水時，石門水庫的水會經桃園平鎮淨水場送來這裡，一天最多約二十萬噸。",
+   "sources": [
+    {
+     "label": "監察院調查報告（湳雅淨水場 60 年設立）",
+     "url": "https://cybsbox.cy.gov.tw/CYBSBoxSSL/edoc/download/37574"
+    },
+    {
+     "label": "自由時報（石門經平鎮送湳雅約 20 萬噸）",
+     "url": "https://news.ltn.com.tw/news/life/breakingnews/5443329"
+    }
+   ],
+   "audio": "audio/narr/twc3-3.mp3",
+   "dur": 16.9
+  },
+  "twc3-4": {
+   "name": "寶山淨水場",
+   "script": "寶山淨水場處理寶山和寶二水庫的水，主要供應新竹科學園區，也供應寶山鄉和竹東二重埔的住家。竹科每天常態用水約十七到十九萬噸，大多靠這兩座水庫。",
+   "sources": [
+    {
+     "label": "台水三區 供水區域",
+     "url": "https://www.water.gov.tw/"
+    },
+    {
+     "label": "公視新聞（竹科每日用水 17～19 萬噸）",
+     "url": "https://news.pts.org.tw/article/809247"
+    }
+   ],
+   "audio": "audio/narr/twc3-4.mp3",
+   "dur": 16.8
+  },
+  "r-10401": {
+   "name": "寶山水庫",
+   "script": "寶山水庫一九八〇年代完工，是不蓋在河道上的離槽水庫。自己的集水區只有約三平方公里，水大多從上坪溪經竹東圳引進來，和寶二水庫一起供應竹科。",
+   "sources": [
+    {
+     "label": "水利署 水庫年報（有效容量 483 萬 m³）",
+     "url": "https://www-ws.wra.gov.tw/001/Upload/oldFile/media/15682/f-temp-attachment-sta74-1.pdf"
+    },
+    {
+     "label": "Wikipedia: Baoshan Dam",
+     "url": "https://en.wikipedia.org/wiki/Baoshan_Dam"
+    }
+   ],
+   "audio": "audio/narr/r-10401.mp3",
+   "dur": 16.2
+  },
+  "r-10405": {
+   "name": "寶山第二水庫",
+   "script": "寶二水庫二〇〇六年完工，可蓄約三千兩百萬立方公尺的水，水從上坪堰越域引來。二〇二一年大旱，寶山和寶二的蓄水一度掉到兩成以下，新竹改成全天減壓供水。",
+   "sources": [
+    {
+     "label": "政府資料開放平臺 寶二水庫（民國 95 年完工）",
+     "url": "https://data.gov.tw/dataset/58344"
+    },
+    {
+     "label": "中央社 2021-03-09（蓄水低於兩成、全天減壓）",
+     "url": "https://www.cna.com.tw/news/ahel/202103090162.aspx"
+    }
+   ],
+   "audio": "audio/narr/r-10405.mp3",
+   "dur": 17.3
+  },
+  "i-shangping": {
+   "name": "上坪攔河堰",
+   "script": "上坪堰在竹東的上坪溪上，把溪水引進竹東圳，一部分灌溉農田，大部分送進寶山和寶二水庫。二〇〇四年艾利颱風把堰體掏空，水送不進水庫，竹科一度供水告急。",
+   "sources": [
+    {
+     "label": "水利署 上坪堰資料",
+     "url": "https://www-ws.wra.gov.tw/001/Upload/435/relfile/10159/13044/91c75010-3c10-462e-af6d-bc30346c4be1.pdf"
+    },
+    {
+     "label": "TVBS 2004（攔河堰掏空）",
+     "url": "https://news.tvbs.com.tw/life/477727"
+    }
+   ],
+   "audio": "audio/narr/i-shangping.mp3",
+   "dur": 17.4
+  },
+  "r-10201": {
+   "name": "石門水庫",
+   "script": "石門水庫在桃園大漢溪上，一九六四年完工。新竹缺水常靠它支援，二〇二六年春旱每天送來十七萬噸以上。聯通管預計二〇二八年完工，之後每天可再調三十萬噸到新竹。",
+   "sources": [
+    {
+     "label": "水利署 石門水庫水文化初探",
+     "url": "https://www-ws.wra.gov.tw/001/Upload/OldFileWranb//media/1345651/%E7%9F%B3%E9%96%80%E6%B0%B4%E5%BA%AB%E6%B0%B4%E6%96%87%E5%8C%96%E5%88%9D%E6%8E%A2.pdf"
+    },
+    {
+     "label": "聯合報 2026 春旱（每日支援 17.5 萬噸以上）",
+     "url": "https://udn.com/news/story/7266/9423659"
+    },
+    {
+     "label": "公視新聞（聯通管 2028、30 萬噸）",
+     "url": "https://news.pts.org.tw/article/809247"
+    }
+   ],
+   "audio": "audio/narr/r-10201.mp3",
+   "dur": 19.0
+  },
+  "r-10501": {
+   "name": "永和山水庫",
+   "script": "永和山水庫在苗栗，一九八四年完工，從南庄溪的田美攔河堰引水，供應竹南、頭份，也支援新竹市和竹科。它和石門水庫是新竹缺水時的兩個主要外援。",
+   "sources": [
+    {
+     "label": "Wikipedia: Yongheshan Reservoir",
+     "url": "https://en.wikipedia.org/wiki/Yongheshan_Reservoir"
+    },
+    {
+     "label": "水利署 新竹海淡廠公聽會資料（仰賴石門、永和山支援）",
+     "url": "https://www-ws.wra.gov.tw/001/Upload/435/relfile/10159/13062/6d653ba2-f67b-4e92-9bd8-59a463c850a4.pdf"
+    }
+   ],
+   "audio": "audio/narr/r-10501.mp3",
+   "dur": 16.5
+  },
+  "twc3-15": {
+   "name": "平鎮淨水場",
+   "script": "平鎮淨水場在桃園，處理石門水庫的水。新竹缺水時，石門的水先進平鎮，再經桃竹備援管線送到新竹湳雅淨水場，一天最多約二十萬噸，約是新竹地區四成的用水。",
+   "sources": [
+    {
+     "label": "經濟部 桃園－新竹備援管線計畫",
+     "url": "https://www.moea.gov.tw/Mns/populace/information/wHandStrategicPlanFile.ashx?plan_id=76"
+    },
+    {
+     "label": "自由時報（約 20 萬噸）",
+     "url": "https://news.ltn.com.tw/news/life/breakingnews/5443329"
+    }
+   ],
+   "audio": "audio/narr/twc3-15.mp3",
+   "dur": 17.7
+  },
+  "d-hsinchu": {
+   "name": "新竹海水淡化廠",
+   "script": "新竹海淡廠在南寮海邊，二〇二五年五月開工，目標二〇二七年完工，每天最多可產十萬噸淡水。漁會擔心排出的鹵水影響漁業，水利署承諾每年十二月做鰻苗調查。",
+   "sources": [
+    {
+     "label": "行政院 開工新聞稿",
+     "url": "https://www.ey.gov.tw/Page/9277F759E41CCD91//7654a591-d197-4620-8d4f-a1415b3b9e87"
+    },
+    {
+     "label": "公視新聞 2022-07（漁會疑慮）",
+     "url": "https://news.pts.org.tw/article/590126"
+    }
+   ],
+   "audio": "audio/narr/d-hsinchu.mp3",
+   "dur": 17.5
+  },
+  "i-guanxi": {
+   "name": "關西取水口",
+   "script": "關西取水口取鳳山溪的水。二〇二三年六月，上游化學品工廠的廢液流進鳳山溪，關西和新埔一度停水。之後居民自己監測溪水，要求劃設水質水量保護區。",
+   "sources": [
+    {
+     "label": "報導者 2026-07",
+     "url": "https://www.twreporter.org/a/tracking-pollution-sources-of-drinking-water-hsinchu"
+    },
+    {
+     "label": "自由時報 2026-07-21",
+     "url": "https://news.ltn.com.tw/news/HsinchuCounty/breakingnews/5512259"
+    }
+   ],
+   "audio": "audio/narr/i-guanxi.mp3",
+   "dur": 17.4
+  }
+ }
+}

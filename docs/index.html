@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>茶水表</title>
+<link rel="icon" type="image/png" href="img/logo-s-light.png">
+<meta name="claude:search" content="互動地圖：選你住的村里，看自來水從集水區、河川、水庫經過淨水場流到你家。開頭有「我家的水」和「飲料的水」兩個入口（手搖飲選店家和購買地點，瓶裝看製造廠），結果先給一句結論，再一站一站說明距離、水量和可信度，地圖跟著移動。涵蓋新竹、苗栗、臺南、高雄。上方可以直接搜尋地名或飲料名。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="選你住的地方，看自來水從集水區、河川、水庫，經過淨水場，一路流到你家。目前有新竹縣市、苗栗縣、臺南市和高雄市。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="app.css?v=43">
+</head>
+<body>
+<header class="top">
+  <button type="button" class="brand" id="brandBtn" aria-label="茶水表，回首頁">
+    <i class="lgo" aria-hidden="true"></i>
+  </button>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path d="m12.800 12.800 4.200 4.200" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg><input id="find" type="search" placeholder="搜尋地名或飲料名" aria-label="搜尋地名、飲料、工廠或淨水場" role="combobox" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" autocomplete="off" enterkeyhint="search"><ul id="findList" role="listbox" aria-label="搜尋結果" hidden></ul></div>
+  <button type="button" class="menubtn" id="menuBtn" aria-label="更多：水情、圖層、圖例、關於" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 6h13M3.500 10h13M3.500 14h13" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg></button>
+  <a class="layerlink" href="layers/index.html" title="新竹的水拆成五層立體模型">分層看新竹 3D</a>
+  <span class="live" id="updated"><i aria-hidden="true"></i>資料讀取中</span>
+</header>
+
+<main class="app">
+  <section class="stage" id="stage" aria-label="水路地圖">
+    <div id="map" role="region" aria-label="地圖：可拖曳、縮放、旋轉；左邊的按鈕可開關各類資料"></div>
+    <div class="caption" id="caption" hidden aria-live="polite"><b id="capName"></b><p id="capText"></p></div>
+
+    <nav class="rail" aria-label="功能">
+      <button type="button" data-pn="home" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.2 3.9 5.6 7 5.6 9.8a5.6 5.6 0 0 1-11.2 0C6.4 10 8.8 6.9 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>找水源</span></button>
+      <button type="button" data-pn="water" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 14c2 0 2-1 4.5-1S10 14 12 14s2.5-1 4.5-1 2.5 1 4.5 1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>水情</span></button>
+      <button type="button" data-pn="layers" id="layersBtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 9 5-9 5-9-5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m3 13.5 9 5 9-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>圖層</span></button>
+      <button type="button" class="monly" id="menuLegend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h4M4 12h4M4 18h4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M12 6h8M12 12h8M12 18h8" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg><span>圖例</span></button>
+      <button type="button" id="aboutBtn" aria-expanded="false" aria-controls="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10.5v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.6" r="1.2" fill="currentColor"/></svg><span>關於</span></button>
+      <a class="monly" href="layers/index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.500-9 4.500-9-4.500Z M3 12l9 4.500 9-4.500M3 16.500 12 21l9-4.500" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linejoin="round"/></svg><span>分層看新竹 3D</span></a>
+    </nav>
+
+    <div class="dock" id="dock" data-view="start" data-h="low">
+      <button type="button" class="grab" id="grab" aria-label="拉高面板"></button>
+      <section class="pn" id="pn-home" aria-label="找水源">
+        <div class="pn-head"><button class="back" id="backBtn" type="button" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2 3.5 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backTxt">首頁</span></button><button class="x" type="button" data-close aria-label="收起">×</button></div>
+
+        <div id="startBox">
+          <h1 class="hero"><span>你喝的每一口水，</span><span>來自哪條河、</span><span>哪座水庫？</span></h1>
+          <div class="doors">
+            <div class="door d-home">
+              <button type="button" class="door-go" data-go="home">
+                <i class="lgi g-home" aria-hidden="true"></i>
+                <b>我家的水</b><span>選你住的鄉鎮市區</span></button>
+              <button type="button" class="try" data-try="home"><span>試試：</span><span>高雄三民區</span></button>
+            </div>
+            <div class="door d-drink">
+              <button type="button" class="door-go" data-go="drink">
+                <i class="lgi g-drink" aria-hidden="true"></i>
+                <b>飲料的水</b><span>手搖飲、瓶裝都有</span></button>
+              <button type="button" class="try" data-try="drink"><span>試試：</span><span>榮泉彈珠汽水</span></button>
+            </div>
+            <div class="door d-park">
+              <button type="button" class="door-go" data-go="park">
+                <i class="lgi g-park" aria-hidden="true"></i>
+                <b>園區的水</b><span>科學園區、工業區</span></button>
+              <button type="button" class="try" data-try="park"><span>試試：</span><span>竹科新竹園區</span></button>
+            </div>
+          </div>
+          <button type="button" class="lastgo" id="lastBtn" hidden></button>
+          <button type="button" class="statrow monly" id="statRow"></button>
+          <p class="fine">目前有新竹、苗栗、臺南、高雄四個地方。</p>
+        </div>
+
+        <div id="entryHome" hidden>
+          <h2 class="vh">選你住的地方</h2>
+          <div class="sels">
+            <select id="selCounty" aria-label="縣市"><option value="">縣市</option><option>新竹市</option><option>新竹縣</option></select>
+            <select id="selTown" aria-label="鄉鎮市區" disabled><option value="">鄉鎮市區</option></select>
+          </div>
+          <button class="geo" id="geoBtn" type="button" title="定位只在你的裝置上用來判斷村里，不會記錄或上傳"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="currentColor"/><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 1v3M10 16v3M1 10h3M16 10h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>用我的位置</button>
+          <p class="fine" id="geoMsg">選好鄉鎮市區就會看到結果，之後可以再選村里。</p>
+          <button type="button" class="lastgo" id="demoGo"></button>
+          <button type="button" class="lastgo" data-res hidden></button>
+        </div>
+
+        <div id="entryPark" hidden>
+          <h2 class="vh">選一個園區</h2>
+          <p class="fine">看水怎麼送進去、用過怎麼回收，最後排到哪裡。</p>
+          <div id="pkList"></div>
+        </div>
+
+        <div id="entryDrink" hidden>
+          <button type="button" class="lastgo" data-res hidden></button>
+          <h2 class="vh">你喝的是哪一種飲料？</h2>
+          <div class="topsec"><div class="sub">先看這幾種</div><div class="tops" id="topPicks"></div><p class="fine" id="topSrc"></p></div>
+          <div class="sub finds">或自己找</div>
+          <div class="dtabs" role="tablist" aria-label="找飲料的方法">
+            <button type="button" role="tab" data-dtab="co" id="dt-co" aria-controls="dp-co" aria-selected="true">公司</button>
+            <button type="button" role="tab" data-dtab="cat" id="dt-cat" aria-controls="dp-cat" aria-selected="false">品項</button>
+            <button type="button" role="tab" data-dtab="pkg" id="dt-pkg" aria-controls="dp-pkg" aria-selected="false">包裝</button>
+          </div>
+          <div id="dp-co" role="tabpanel" aria-labelledby="dt-co" data-dpane="co">
+            <div class="sub">手搖飲</div>
+            <div class="cogrid" id="coShops" role="group" aria-label="手搖飲店"></div>
+            <div id="shopPanel"></div>
+            <div class="sub">瓶裝、桶裝飲料</div>
+            <div class="cogrid" id="coBrands" role="group" aria-label="飲料公司"></div>
+            <div id="brandPanel"></div>
+          </div>
+          <div id="dp-cat" role="tabpanel" aria-labelledby="dt-cat" data-dpane="cat" hidden>
+            <div class="pkgs" id="catGrid" role="group" aria-label="品項"></div>
+            <div id="catList"></div>
+          </div>
+          <div id="dp-pkg" role="tabpanel" aria-labelledby="dt-pkg" data-dpane="pkg" hidden>
+            <div class="pkgs" id="pkgGrid" role="group" aria-label="包裝"></div>
+            <div id="pkgList"></div>
+          </div>
+          <div id="makerBox">
+          <div class="sub">或用包裝上的「製造廠」找</div>
+          <input class="fsearch" id="facSearch" type="search" placeholder="輸入製造廠名稱，例如：味全、志同" aria-label="搜尋製造廠">
+          <p class="fine" id="facCount"></p>
+          <div class="dlist" id="facResults"></div>
+          <div id="chainBox" hidden></div>
+          <div class="sub" id="facSub">飲料工廠</div>
+          <div id="facBox"></div>
+          </div>
+        </div>
+
+        <div id="journeyCard" hidden>
+          <article class="sum" id="sumCard">
+            <p class="sum-place"><span id="jTitle"></span><span id="sumTag"></span></p>
+            <h2 class="sum-h" id="sumH"></h2>
+            <p class="sum-p" id="sumP"></p>
+            <ul class="facts" id="sumFacts"></ul>
+            <p class="fine" id="sumNote" hidden></p>
+            <button type="button" class="linkbtn facmore" id="facMore" hidden>看產品和工廠資料</button>
+            <label class="villpick" id="villPick"><span>想更準，選村里</span><select id="selVill" aria-label="村里" disabled><option value="">村里（可不選）</option></select></label>
+            <div class="tourbtns" role="group" aria-label="沿著水路播放">
+              <button class="mini fwd" id="replayBtn" type="button" title="鏡頭從源頭沿著水路一站一站走到你家">▶ 從源頭走到你家</button>
+              <button class="mini" id="revBtn" type="button" title="鏡頭從你家沿著水路倒著走回源頭">◀ 倒著走回源頭</button>
+              <button class="mini voice" id="voiceBtn" type="button" aria-pressed="true" aria-label="導覽語音"></button>
+            </div>
+          </article>
+          <button class="mini allbtn" id="allBtn" type="button" hidden title="把所有源頭、河段、取水口、水庫、淨水場一次點亮">一次畫出全部水路</button>
+          <div id="plantPick"><div class="sub" id="plantSub">換一座淨水場看</div><div class="plants" id="jPlants" role="group" aria-label="供水的淨水場"></div></div>
+          <div id="jStepsBox">
+            <h3 class="sec"><span id="jEye">水走過的每一站</span><em>往下滑，地圖跟著走</em></h3>
+            <ol class="stops" id="jSteps"></ol>
+            <p class="fine tagkey"><span class="tag off">官方資料</span>政府或台水公開的數字　<span class="tag tbd">推定</span>本站計算或推論　<span class="tag sch">示意</span>位置沒有公開，地圖上是大概畫的</p>
+          </div>
+          <section id="penBox" hidden><h3 class="sec"><span id="penT">取水口上游的污染裁罰</span></h3><div id="penBody"></div></section>
+          <section id="evBox" hidden><h3 class="sec"><span>這條水路缺水的紀錄</span></h3><div id="evBody"></div></section>
+          <details class="more" id="jConfBox"><summary>這個對應準不準？</summary><p class="conf" id="jConf"></p><div class="skey" id="jKey" aria-label="地圖色塊說明" hidden></div></details>
+          <div class="stepbar" id="stepBar" role="group" aria-label="切換站點" hidden><div class="stdots" id="stDots" aria-hidden="true"></div><button type="button" class="walkgo" id="walkBtn"></button><button type="button" id="stPrev" aria-label="上一站"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 7.500 6 3.500l4 4" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" id="stNext" aria-label="下一站"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4.500l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="stTxt" aria-live="polite"></span><button type="button" class="mini" id="stAll">看全程</button></div>
+        </div>
+      </section>
+
+      <section class="pn mini-pn" id="pn-water" aria-label="水情" hidden>
+        <div class="pn-head"><h2>水情</h2><button class="x" type="button" data-close aria-label="收起">×</button></div>
+        <div id="resBody"></div>
+      </section>
+
+      <section class="pn mini-pn" id="pn-layers" aria-label="圖層" hidden>
+        <div class="pn-head"><h2>圖層</h2><button class="x" type="button" data-close aria-label="收起">×</button></div>
+        <div id="layerList"></div>
+        <a class="l3d" href="layers/index.html"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M24 25 44 33 24 40 4 33Z" fill="#a9bf86"/><path d="M24 17 44 25 24 32 4 25Z" fill="#4fb8e8" fill-opacity=".75"/><path d="M24 9 44 17 24 24 4 17Z" fill="#ffc46b" fill-opacity=".75"/><path d="M24 1 44 9 24 16 4 9Z" fill="#8fe3a5" fill-opacity=".9"/><path d="M24 8.500v26" stroke="#fff" stroke-width="1.600" stroke-dasharray="2.500 2"/></svg><span><b>分層看新竹</b><small>五層 3D 立體模型</small></span></a>
+      </section>
+    </div>
+
+    <div class="ctrl">
+      <button class="sq" id="playBtn" type="button" aria-label="暫停動畫"></button>
+      <button class="sq light" id="homeBtn" type="button" aria-label="回到全景" title="回到全景"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1.5 5V1.5H5M9 1.5h3.5V5M12.5 9v3.5H9M5 12.5H1.5V9" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <button class="sq light lgm" id="legendBtn2" type="button" aria-label="圖例" title="圖例"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.500 3.500h3M1.500 8h3M1.500 12.500h3" stroke="#2f8ea0" stroke-width="2.400" stroke-linecap="round"/><path d="M7.500 3.500h7M7.500 8h7M7.500 12.500h7" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg></button>
+    </div>
+
+    <div class="legendbox"><div class="legend" id="legend" hidden></div></div>
+    <div class="lgbar" id="mapNote"><span class="lgitems" id="lgItems"></span><button class="linkbtn lgall" id="legendBtn" type="button" aria-expanded="false" aria-controls="legend">全部圖例</button><span class="lgnote">路線多為推定・<button class="linkbtn" id="aboutBtn2" type="button">資料來源</button></span></div>
+
+    <article class="info" id="info" hidden aria-live="polite">
+      <header><div><div class="eye" id="iEye"></div><h2 id="iTitle"></h2></div><button class="x" id="iClose" type="button" aria-label="關閉">×</button></header>
+      <div id="iBody"></div>
+    </article>
+  </section>
+</main>
+
+<aside class="panel" id="about" hidden aria-label="資料與說明">
+  <div class="panel-head"><h2>資料來源與說明</h2><button class="x" id="aboutClose" type="button" aria-label="關閉">×</button></div>
+  <div id="aboutBody"></div>
+</aside>
+<div class="scene" id="scene" hidden>
+  <div class="scene-box">
+    <div class="panel-head"><h2 id="sceneTitle">微縮場景</h2><button class="x" id="sceneClose" type="button" aria-label="關閉微縮場景">×</button></div>
+    <iframe id="sceneFrame" title="淨水場微縮場景" loading="lazy"></iframe>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
+<script src="app.js?v=88"></script>
+</body>
+</html>

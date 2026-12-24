@@ -1,0 +1,74 @@
+{
+ "updated_at": "2026-12-04T02:16:35+08:00",
+ "source": [
+  {
+   "name": "主要供水系統之供水戶數及供水量每月資料（台水）",
+   "url": "https://data.gov.tw/dataset/152911"
+  }
+ ],
+ "period": "115-09（民國）",
+ "note": "這是「月平均」：115 年 9 月供水量 ÷ 30 天，不是當天的數字。湖口、新豐有一部分由二區「石門區」系統供水，沒有算在這裡。",
+ "hsinchu_daily_avg_m3": 709604,
+ "systems": [
+  {
+   "system": "新竹",
+   "households": 350518,
+   "monthly_m3": 19381582.0,
+   "daily_avg_m3": 646053
+  },
+  {
+   "system": "竹東",
+   "households": 35928,
+   "monthly_m3": 1001795.0,
+   "daily_avg_m3": 33393
+  },
+  {
+   "system": "尖石",
+   "households": 883,
+   "monthly_m3": 15223.0,
+   "daily_avg_m3": 507
+  },
+  {
+   "system": "梅花",
+   "households": 93,
+   "monthly_m3": 3154.0,
+   "daily_avg_m3": 105
+  },
+  {
+   "system": "北埔",
+   "households": 5021,
+   "monthly_m3": 103936.0,
+   "daily_avg_m3": 3465
+  },
+  {
+   "system": "五峰",
+   "households": 1252,
+   "monthly_m3": 22028.0,
+   "daily_avg_m3": 734
+  },
+  {
+   "system": "內灣",
+   "households": 772,
+   "monthly_m3": 12175.0,
+   "daily_avg_m3": 406
+  },
+  {
+   "system": "新埔",
+   "households": 13185,
+   "monthly_m3": 363578.0,
+   "daily_avg_m3": 12119
+  },
+  {
+   "system": "芎林",
+   "households": 8158,
+   "monthly_m3": 183813.0,
+   "daily_avg_m3": 6127
+  },
+  {
+   "system": "關西",
+   "households": 9429,
+   "monthly_m3": 200842.0,
+   "daily_avg_m3": 6695
+  }
+ ]
+}

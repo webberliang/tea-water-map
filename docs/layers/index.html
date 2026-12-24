@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>茶水表｜分層看新竹</title>
+<meta name="description" content="新竹的水拆成五層立體模型：地形、河川、水庫與取水、淨水場、供水範圍。選一座淨水場，看水一層一層往上走。">
+<meta name="theme-color" content="#0b1a20">
+<link rel="stylesheet" href="layers.css?v=6">
+</head>
+<body>
+<main class="stage" id="stage" aria-label="新竹分層立體模型，可拖曳旋轉、滾輪或雙指縮放">
+  <canvas id="gl"></canvas>
+  <div class="labels" id="labels" aria-hidden="true"></div>
+  <p class="loading" id="loading">立體模型載入中…</p>
+</main>
+<header class="bar">
+  <a class="back" href="../index.html"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.500 2 3.500 6l4 4" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></svg>回地圖</a>
+  <h1>分層看新竹</h1>
+  <label class="pick"><span>跟著哪座淨水場的水走</span><select id="plantSel"></select></label>
+</header>
+<section class="panel" aria-label="分層">
+  <p class="say" id="say" aria-live="polite"></p>
+  <div class="tabs" id="tabs" role="group" aria-label="只看一層"></div>
+  <div class="acts">
+    <button type="button" id="foldBtn" aria-pressed="false">疊回一張</button>
+    <button type="button" id="spinBtn" aria-pressed="true">停止旋轉</button>
+  </div>
+  <p class="src">高低放大 2 倍多。管線、跨區送水是示意。資料：內政部地形、水利署、台水、© OpenStreetMap 貢獻者</p>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="layers.js?v=6"></script>
+</body>
+</html>
