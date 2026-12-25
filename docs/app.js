@@ -880,7 +880,7 @@ function buildUI() {
     <span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${PEN_COL};box-shadow:0 0 0 1.5px #fcfbf8"></i>上游水污染裁罰點（點「在地圖上看」顯示）</span>`;
   $('legendBtn2').onclick = () => $('legendBtn').click();
   $('legendBtn').onclick = () => { const h = !$('legend').hidden; $('legend').hidden = h; $('legendBtn').setAttribute('aria-expanded', String(!h)); };
-$('lgClose').onclick = () => { if (!$('legend').hidden) $('legendBtn').click(); };
+  if ($('lgClose')) $('lgClose').onclick = () => { if (!$('legend').hidden) $('legendBtn').click(); };
   document.querySelectorAll('.rail [data-pn]').forEach(b => b.onclick = () => showPanel(PN === b.dataset.pn ? (narrow() ? 'home' : null) : b.dataset.pn));
   document.querySelectorAll('.pn [data-close]').forEach(b => b.onclick = () => showPanel(narrow() ? 'home' : null));
   buildPhone();
