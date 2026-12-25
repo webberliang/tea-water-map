@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="app.css?v=50">
+<link rel="stylesheet" href="app.css?v=51">
 </head>
 <body>
 <header class="top">
@@ -19,12 +19,12 @@
       <i class="lgo" aria-hidden="true"></i>
     </button>
     <span class="sep" aria-hidden="true"></span>
-    <div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.3" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="m12.6 12.6 4.1 4.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg><input id="find" type="search" placeholder="搜尋縣市、鄉鎮、飲料或淨水場" aria-label="搜尋地名、飲料、工廠或淨水場" role="combobox" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" autocomplete="off" enterkeyhint="search"><ul id="findList" role="listbox" aria-label="搜尋結果" hidden></ul></div>
+    <div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.3" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="m12.6 12.6 4.1 4.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg><input id="find" type="search" placeholder="搜尋地名、飲料或淨水場" aria-label="搜尋地名、飲料、工廠或淨水場" role="combobox" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" autocomplete="off" enterkeyhint="search"><ul id="findList" role="listbox" aria-label="搜尋結果" hidden></ul></div>
     <button type="button" class="menubtn" id="menuBtn" aria-label="更多：水情、圖層、圖例、關於" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6h13M3.5 10h13M3.5 14h13" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg></button>
   </div>
   <div class="top-right">
     <nav class="toplinks" aria-label="延伸閱讀與立體檢視">
-      <a class="layerlink" href="layers/index.html" title="每個縣市的水都拆成五層立體模型">分層 3D 地圖</a>
+      <button type="button" class="layerlink" id="l3TopBtn" aria-pressed="false" title="直接從地圖將行政區拉出五層立體水文剖面">分層 3D</button>
       <span class="dotsep" aria-hidden="true"></span>
       <a class="layerlink" href="kg/index.html" title="大新竹自來水系統關係圖譜">知識圖譜</a>
     </nav>
@@ -43,7 +43,7 @@
       <button type="button" data-pn="layers" id="layersBtn" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4.5 8.5 4.8-8.5 4.8-8.5-4.8Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="m3.5 13.8 8.5 4.8 8.5-4.8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg><span>圖層</span></button>
       <button type="button" class="monly" id="menuLegend"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h3.5M4.5 12h3.5M4.5 17.5h3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M11.5 6.5h8M11.5 12h8M11.5 17.5h8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg><span>圖例</span></button>
       <button type="button" id="aboutBtn" aria-expanded="false" aria-controls="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="M12 10.8v5.5" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/><circle cx="12" cy="7.8" r=".95" fill="currentColor"/></svg><span>關於</span></button>
-      <a class="monly" href="layers/index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 8.5 4.3-8.5 4.3-8.5-4.3Z M3.5 12l8.5 4.3 8.5-4.3M3.5 16.2 12 20.5l8.5-4.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>分層 3D 地圖</span></a>
+      <button type="button" class="monly" id="l3MobBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 8.5 4.3-8.5 4.3-8.5-4.3Z M3.5 12l8.5 4.3 8.5-4.3M3.5 16.2 12 20.5l8.5-4.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg><span>地圖立體分層</span></button>
       <a class="monly" href="kg/index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6.5" cy="12" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="17.5" cy="7.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="17.5" cy="16.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8.6 11.1l6.8-2.8M8.6 12.9l6.8 2.8" stroke="currentColor" stroke-width="1.25"/></svg><span>知識圖譜</span></a>
     </nav>
 
@@ -180,9 +180,23 @@
       </section>
 
       <section class="pn mini-pn" id="pn-layers" aria-label="圖層" hidden>
-        <div class="pn-head"><h2>地圖圖層</h2><button class="x" type="button" data-close aria-label="收合面板">×</button></div>
+        <div class="pn-head"><h2>圖層與立體剖面</h2><button class="x" type="button" data-close aria-label="收合面板">×</button></div>
+        <div class="l3box" id="l3Box">
+          <p class="kicker">3D SECTION · IN-MAP EXPLODE</p>
+          <p class="l3say" id="l3Say">選定任一行政區後，將該區地形、河川、水庫、淨水場與供水範圍直接從地圖垂直拉出，周邊縣市維持原樣。</p>
+          <div class="l3row">
+            <select id="l3Rg" aria-label="選擇要拉出分層的行政區"></select>
+            <button type="button" class="l3btn" id="l3Toggle" aria-pressed="false">從地圖拉出此區五層分層</button>
+          </div>
+          <div class="l3ctrl" id="l3Controls" hidden>
+            <label class="l3pick"><span>對照淨水場水路</span><select id="l3Plant" aria-label="對照淨水場水路"></select></label>
+            <div class="l3tabs" id="l3Tabs" role="group" aria-label="切換單層或全部五層"></div>
+            <label class="l3range"><span>展開間距</span><input type="range" id="l3Gap" min="10" max="140" value="100"></label>
+          </div>
+        </div>
+        <div class="sub">平面疊加圖層</div>
         <div id="layerList"></div>
-        <a class="l3d" href="layers/index.html"><svg viewBox="0 0 48 40" aria-hidden="true"><path d="M24 25 44 33 24 40 4 33Z" fill="#8fa382"/><path d="M24 17 44 25 24 32 4 25Z" fill="#3e8fa9" fill-opacity=".8"/><path d="M24 9 44 17 24 24 4 17Z" fill="#c79557" fill-opacity=".8"/><path d="M24 1 44 9 24 16 4 9Z" fill="#6da384" fill-opacity=".85"/><path d="M24 8.5v26" stroke="#f7f5ef" stroke-width="1.35" stroke-dasharray="2.5 2"/></svg><span><b>分層 3D 地圖</b><small>將各縣市水系拆為五層立體剖面</small></span></a>
+        <p class="fine l3ext"><a href="layers/index.html">或以獨立全螢幕 3D 模式開啟 →</a></p>
       </section>
     </div>
 
@@ -214,6 +228,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
-<script src="app.js?v=97"></script>
+<script src="app.js?v=98"></script>
+<script src="layers3d.js?v=1" defer></script>
 </body>
 </html>

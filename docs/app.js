@@ -26,48 +26,137 @@ const LIGHT = {
   '三階限水': { name: '紅燈・分區輪流供水', color: '#c2382b', text: '分區輪流停水或定時供水；2021 年 6 月新竹曾實施「供五停二」。' }
 };
 
-const FILES = {
-  terrain: 'geo/terrain_meta.json', counties: 'geo/tw_counties.geojson', towns: 'geo/hc_towns.geojson', vill: 'geo/hc_villages.geojson',
-  rivers: 'tw/rivers.geojson',   // 四區同一份（OpenStreetMap，2026-12-21）
-  riverA: 'geo/river_areas.geojson', basins: 'geo/basins.geojson', catch: 'geo/catchments.geojson',
-  resw: 'geo/reservoirs_water.geojson', prot: 'geo/protect_zones.geojson', parks: 'geo/parks.geojson', nodes: 'geo/nodes.geojson',
-  paths: 'geo/paths.geojson', support: 'geo/support.geojson', sgw: 'geo/sgw_sites.geojson',
-  wq: 'geo/wq_stations.geojson', up: 'geo/upstream_paths.geojson',
-  res: 'data/reservoirs.json', cmp: 'data/reservoir_compare.json', alert: 'data/water_alert_hsinchu.json', use: 'data/daily_use.json',
-  J: 'data/journeys.json', status: 'data/_status.json', rday: 'data/reservoir_daily.json', pout: 'geo/plant_outlines.geojson',
-  drinks: 'geo/drinks.geojson', fuliu: 'geo/fuliu.geojson', icatch: 'geo/intake_catchments.geojson', dwz: 'geo/drinking_zones.geojson',
-  canal: 'geo/canals.geojson', tb: 'tw/base_meta.json', flow: 'tw/flow.json', water2: 'tw/water2.json', pen2: 'tw/penalties2.json', pk: 'tw/parks_flow.json',   // 四區共用的底圖、水路、裁罰、園區
-  pen: 'geo/penalties.geojson', penD: 'data/penalties.json', stories: 'data/stories.json', narr: 'data/narration.json',
-  kh: 'kh/kh_app.json', khTerrain: 'kh/terrain_meta.json',   // 高雄：scripts/build_kh_map.py、build_kh_chains.py、build_terrain.py 產生
-  plain: 'data/plain.json',   // 結果頁的白話文字
-  tn: 'tn/tn_app.json', ml: 'ml/ml_app.json',   // 臺南、苗栗：scripts/build_region_tn_ml.py 產生
-  tiles: 'tw/base/tiles.json', riv2: 'tw/rivers2.json',   // 有哪些圖磚；新 16 區的主要河川
+const CORE_FILES = {
+  counties: 'geo/tw_counties.geojson', riv2: 'tw/rivers2.json', plain: 'data/plain.json',
+  alert: 'data/water_alert_hsinchu.json', tiles: 'tw/base/tiles.json', res: 'data/reservoirs.json', tb: 'tw/base_meta.json'
+};
+const STAGE1_FILES = {
+  towns: 'geo/hc_towns.geojson', vill: 'geo/hc_villages.geojson', rivers: 'tw/rivers.geojson',
+  basins: 'geo/basins.geojson', catch: 'geo/catchments.geojson', resw: 'geo/reservoirs_water.geojson',
+  parks: 'geo/parks.geojson', nodes: 'geo/nodes.geojson', paths: 'geo/paths.geojson', support: 'geo/support.geojson',
+  J: 'data/journeys.json', drinks: 'geo/drinks.geojson', icatch: 'geo/intake_catchments.geojson',
+  flow: 'tw/flow.json', water2: 'tw/water2.json', pk: 'tw/parks_flow.json',
+  kh: 'kh/kh_app.json', tn: 'tn/tn_app.json', ml: 'ml/ml_app.json',
   kl: 'tw/r/kl.json', tp: 'tw/r/tp.json', nt: 'tw/r/nt.json', ty: 'tw/r/ty.json', tc: 'tw/r/tc.json', ch: 'tw/r/ch.json', nl: 'tw/r/nl.json', yl: 'tw/r/yl.json', cy: 'tw/r/cy.json', pt: 'tw/r/pt.json', il: 'tw/r/il.json', hl: 'tw/r/hl.json', tt: 'tw/r/tt.json', ph: 'tw/r/ph.json', km: 'tw/r/km.json', lc: 'tw/r/lc.json'
+};
+const STAGE2_FILES = {
+  terrain: 'geo/terrain_meta.json', khTerrain: 'kh/terrain_meta.json', riverA: 'geo/river_areas.geojson',
+  prot: 'geo/protect_zones.geojson', dwz: 'geo/drinking_zones.geojson', canal: 'geo/canals.geojson',
+  sgw: 'geo/sgw_sites.geojson', wq: 'geo/wq_stations.geojson', up: 'geo/upstream_paths.geojson',
+  pout: 'geo/plant_outlines.geojson', fuliu: 'geo/fuliu.geojson',
+  pen: 'geo/penalties.geojson', penD: 'data/penalties.json', pen2: 'tw/penalties2.json',
+  cmp: 'data/reservoir_compare.json', use: 'data/daily_use.json', status: 'data/_status.json',
+  rday: 'data/reservoir_daily.json', stories: 'data/stories.json', narr: 'data/narration.json'
+};
+const RG_SEED = {
+  kl: ['基隆', ['基隆市'], [121.74, 25.13]], tp: ['臺北', ['臺北市'], [121.56, 25.04]], nt: ['新北', ['新北市'], [121.58, 24.97]],
+  ty: ['桃園', ['桃園市'], [121.25, 24.93]], hc: ['新竹', ['新竹市', '新竹縣'], [121.06, 24.74]], ml: ['苗栗', ['苗栗縣'], [120.86, 24.49]],
+  tc: ['臺中', ['臺中市'], [120.85, 24.22]], ch: ['彰化', ['彰化縣'], [120.49, 23.97]], nl: ['南投', ['南投縣'], [120.98, 23.84]],
+  yl: ['雲林', ['雲林縣'], [120.43, 23.68]], cy: ['嘉義', ['嘉義市', '嘉義縣'], [120.50, 23.46]], tn: ['臺南', ['臺南市'], [120.34, 23.17]],
+  kh: ['高雄', ['高雄市'], [120.57, 22.93]], pt: ['屏東', ['屏東縣'], [120.62, 22.52]], il: ['宜蘭', ['宜蘭縣'], [121.67, 24.66]],
+  hl: ['花蓮', ['花蓮縣'], [121.46, 23.82]], tt: ['臺東', ['臺東縣'], [121.08, 22.84]], ph: ['澎湖', ['澎湖縣'], [119.58, 23.57]],
+  km: ['金門', ['金門縣'], [118.37, 24.44]], lc: ['馬祖', ['連江縣'], [119.95, 26.16]]
 };
 const D = {};
 const FC = (features = []) => ({ type: 'FeatureCollection', features });
 const PEN_COL = '#a63d2f', PEN_COL2 = '#cfa098';   // 水污染裁罰：焦糖赭紅（取水口上游／其他）
-
-/* ================= 啟動 ================= */
-async function boot() {
-  await Promise.all(Object.entries(FILES).map(async ([k, u]) => {
-    try { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); D[k] = await r.json(); }
+let STAGE1_DONE = false, STAGE2_DONE = false, READY_P = null, EXTRAS_P = null;
+const TEA_CBS = [], TEA_RG_CBS = [];
+async function fetchBatch(obj) {
+  await Promise.all(Object.entries(obj).map(async ([k, u]) => {
+    try { const r = await fetch(u); if (!r.ok) throw new Error(r.status); D[k] = await r.json(); }
     catch (e) { D[k] = null; console.warn('讀不到', u, e); }
   }));
-  if (D.riv2) (D.rivers ||= FC()).features.push(...D.riv2.map(([rg, name, a]) => ({ type: 'Feature', properties: { name, rank: 1, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
-  initTiles(); mergeRegions();
-  mergeFlow();
+}
+function ensureStubs() {
+  for (const k of ['counties', 'towns', 'vill', 'rivers', 'riverA', 'basins', 'catch', 'icatch', 'resw', 'prot', 'dwz', 'canal', 'parks', 'nodes', 'paths', 'support', 'pout', 'sgw', 'wq', 'up', 'drinks', 'fuliu', 'pen', 'facAll', 'subs']) D[k] ||= FC();
+  D.J ||= { journeys: {}, intakes: {}, upstream: {} };
+  D.penD ||= { facilities: [], by_intake: {} };
+  D.pen2 ||= { facilities: [], by_intake: {} };
+}
+function pushStage1Sources() {
+  if (!MAP_READY || !map) return;
+  const townPts = FC(D.towns.features.map(f => ({ type: 'Feature', properties: { code: f.properties.code, town: f.properties.town }, geometry: { type: 'Point', coordinates: [f.properties.lon, f.properties.lat] } })));
+  const sets = {
+    counties: D.counties, towns: D.towns, townpts: townPts, vill: villFC(), rivers: D.rivers,
+    basins: D.basins, catch: D.catch, icatch: D.icatch, resw: D.resw, parks: D.parks, parkbox: parkBoxes(),
+    nodes: D.nodes, support: D.support, suplbl: supLabels(), drinks: D.drinks, fac: D.facAll, subs: D.subs
+  };
+  for (const [k, data] of Object.entries(sets)) if (map.getSource(k)) map.getSource(k).setData(data || FC());
+}
+function pushStage2Sources() {
+  if (!MAP_READY || !map) return;
+  const sets = {
+    riverA: D.riverA, prot: D.prot, dwz: D.dwz, canal: D.canal, pout: D.pout,
+    sgw: D.sgw, wq: D.wq, fuliu: D.fuliu, pen: D.pen, mov: movAreas()
+  };
+  for (const [k, data] of Object.entries(sets)) if (map.getSource(k)) map.getSource(k).setData(data || FC());
+  buildMovMarkers();
+}
+function loadStage1() {
+  return (READY_P ||= (async () => {
+    await fetchBatch(STAGE1_FILES);
+    ensureStubs();
+    if (D.riv2) {
+      const hasR2 = D.rivers.features.some(f => f.properties?._r2);
+      if (!hasR2) D.rivers.features.push(...D.riv2.map(([rg, name, a]) => ({ type: 'Feature', properties: { name, rank: 1, rg, _r2: 1 }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
+    }
+    mergeRegions(); mergeFlow(); index();
+    REGION = initRegion();
+    STAGE1_DONE = true; FIDX = null; ALLFAC = null;
+    pushStage1Sources();
+    const sc = $('selCounty');
+    if (sc) {
+      sc.innerHTML = '<option value="">縣市</option>' + RG_ORDER().flatMap(k => REGIONS[k].counties).filter(c => TOWN[c]).map(c => `<option>${esc(c)}</option>`).join('');
+      if (REGION !== 'hc' && REGIONS[REGION].counties.length === 1) sc.value = REGIONS[REGION].counties[0];
+      fillTowns();
+    }
+    buildBadges(); buildEntries(); buildFacList(); buildParks(); renderCards(); syncLegend();
+    if (MAP_READY) { initSupportFlows(); readHash(); paintFocus(); }
+    setTimeout(() => loadStage2(), 120);
+  })());
+}
+function loadStage2() {
+  return (EXTRAS_P ||= (async () => {
+    await fetchBatch(STAGE2_FILES);
+    ensureStubs();
+    if (D.pen2?.facilities?.length) {
+      const have = new Set(D.pen.features.map(f => f.properties.id));
+      for (const F of D.pen2.facilities) if (!have.has(F.id)) D.pen.features.push({ type: 'Feature', properties: { id: F.id, name: F.name, n: F.n, up: 1, rg: 'x' }, geometry: { type: 'Point', coordinates: [F.lon, F.lat] } });
+    }
+    for (const F of PEN().facilities || []) PENF.set(F.id, F);
+    for (const F of D.pen2?.facilities || []) if (!PENF.has(F.id)) PENF.set(F.id, { ...F, p2: 1 });
+    STAGE2_DONE = true;
+    pushStage2Sources();
+    if (SEL) { renderPens(); renderEvents(); }
+  })());
+}
+
+/* ================= 啟動（三階段漸進載入：首屏 <300KB 立即開圖） ================= */
+async function boot() {
+  await fetchBatch(CORE_FILES);
+  ensureStubs();
+  // 首屏先以核心縣市輪廓＋主幹河川立即繪製台灣，避免阻塞在 9MB+ 次要資料
+  for (const f of D.counties.features) f.properties.hc = true;
+  if (D.riv2) D.rivers = FC(D.riv2.map(([rg, name, a]) => ({ type: 'Feature', properties: { name, rank: 1, rg, _r2: 1 }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
+  for (const [rg, [name, counties, dot]] of Object.entries(RG_SEED)) {
+    if (!REGIONS[rg]) REGIONS[rg] = { name, counties, view: { center: dot, zoom: 9.5, pitch: lowEnd ? 0 : 48, bearing: -12 }, bounds: TW_B };
+    if (!RG_DOT[rg]) RG_DOT[rg] = dot;
+    if (!RG_COL[rg]) RG_COL[rg] = ['#f7f5ef', '#1d5b79'];
+    if (!RG_DRINK[rg]) RG_DRINK[rg] = '點選檢視當地水源與淨水場';
+  }
+  initTiles();
   index();
   REGION = initRegion();
-  const labelText = D.nodes.features.map(f => f.properties.name).join('') + D.towns.features.map(f => f.properties.town).join('') + (D.fuliu?.features || []).map(f => f.properties.short || '').join('') + (D.subs?.features || []).map(f => f.properties.n).join('') + '頭前溪鳳山溪';
-  try { await Promise.race([Promise.all([document.fonts.load('700 13px "Noto Serif TC"', labelText), document.fonts.load('500 12px "Noto Sans TC"', labelText)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* 用後備字型 */ }
   makeMap();
-  buildUI(); buildParks();
+  buildUI();
+  loadStage1();   // 立即在背景串流完整 22 縣市水文資料，不阻塞首屏顯示
 }
 
 /* ================= 索引 ================= */
 const V = new Map(), TOWN = {}, NODE = new Map(), RESV = new Map();
 function index() {
+  V.clear(); for (const k in TOWN) delete TOWN[k]; NODE.clear(); RESV.clear(); CHAIN.clear();
   for (const f of D.vill.features) {
     const p = f.properties; V.set(p.code, f);
     ((TOWN[p.c] ||= {})[p.t] ||= []).push(f);
@@ -138,6 +227,7 @@ function setRegion(rg, fly) {
   buildParks(); if (!OVER() || SEL || fly) loadDetail(rg);
   if (changed) { MIX_I = -1; applyToggles(); if (!SEL) renderCards(); buildFacList(); }
   syncBadges(); syncDemoBtn();
+  TEA_RG_CBS.forEach(fn => { try { fn(REGION); } catch (e) { /* noop */ } });
 }
 function syncRegionUI() {
   document.querySelectorAll('.rgsw [data-rg]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.rg === REGION)); b.hidden = !REGIONS[b.dataset.rg]; });
@@ -328,7 +418,7 @@ function makeMap() {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
   if (allTw) map.fitBounds(TW_B, { padding: mapPad(), pitch: 0, bearing: 0, duration: 0 });
   map.on('styleimagemissing', e => makeImage(e.id));
-  map.on('load', () => { MAP_READY = true; bindMapEvents(); buildMovMarkers(); buildBadges(); applyToggles(); startLoop(); readHash(); loadBaseVectors(); if (allTw) twView(0); renderCards(); paintFocus(); });
+  map.on('load', () => { MAP_READY = true; bindMapEvents(); buildMovMarkers(); buildBadges(); applyToggles(); startLoop(); if (STAGE1_DONE) { pushStage1Sources(); readHash(); } if (STAGE2_DONE) pushStage2Sources(); loadBaseVectors(); if (allTw) twView(0); renderCards(); paintFocus(); TEA_CBS.splice(0).forEach(fn => fn()); });
   map.on('zoom', syncMovMarkers); map.on('zoom', syncOver);
   map.on('moveend', autoRegion);
   map.on('error', e => { const m = e && e.error && e.error.message; (window.__errs ||= []).push(m); console.warn('地圖錯誤', m); });
@@ -553,7 +643,7 @@ function mapPad(withInfo) {
   resetPad();   // 清掉舊的永久留白
   let p;
   if (narrow()) { const d = $('dock'), h = PN && d ? d.getBoundingClientRect().height : 0; p = { top: 74, bottom: Math.round(Math.max(h, withInfo ? map.getContainer().clientHeight * .5 : 0) + 40), left: 24, right: 24 }; }
-  else p = { top: 48, bottom: 54, left: PN && $('dock') ? $('dock').offsetWidth + 32 : 48, right: withInfo ? 430 : 64 };
+  else p = { top: 76, bottom: 64, left: PN && $('dock') ? $('dock').offsetWidth + 36 : 44, right: withInfo ? 426 : 68 };
   // 留白加起來不能超過地圖（否則 fitBounds 會放棄移動）：至少留 160 px 給要框的範圍
   const el = map.getContainer(), fit = (a, b, room) => { const s = p[a] + p[b], m = Math.max(0, room - 160); if (s > m) { const f = m / s; p[a] = Math.round(p[a] * f); p[b] = Math.round(p[b] * f); } };
   fit('left', 'right', el.clientWidth); fit('top', 'bottom', el.clientHeight);
@@ -889,8 +979,8 @@ function buildUI() {
   showPanel('home');
   $('backBtn').onclick = goBack;
   document.querySelectorAll('[data-pnback]').forEach(b => b.onclick = () => showPanel('home'));
-  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => setView(b.dataset.go));
-  document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => tryDemo(b.dataset.try));
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { if (!STAGE1_DONE) await loadStage1(); setView(b.dataset.go); });
+  document.querySelectorAll('[data-try]').forEach(b => b.onclick = async () => { if (!STAGE1_DONE) await loadStage1(); tryDemo(b.dataset.try); });
   document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => setView('result'));
   $('lastBtn').onclick = () => LAST && LAST.go();
   $('pn-home').addEventListener('scroll', followScroll, { passive: true });
@@ -1111,6 +1201,7 @@ function occStep() {
   }
 }
 function initSupportFlows() {
+  SUPPORT_FLOWS.length = 0;
   for (const f of D.support.features) {
     if (f.properties.status !== 'support') continue;
     const pl = prepLine(f.geometry.coordinates);
@@ -1262,6 +1353,11 @@ function startLoop() {
     requestAnimationFrame(tick);
     if (document.hidden) return;
     if (lowEnd && now - A.last < 33) return; A.last = now;
+    const hasFlow = !!(SEL || (H.on && ON.hist) || PKS.on || (ON.support && SUPPORT_ON));
+    if (!hasFlow) {
+      if (A.cleared !== true) { map.getSource('particles').setData(FC()); A.cleared = true; }
+      return;
+    }
     const t = now / 1000;
     // 旅程步驟
     if (SEL && !reduceMotion) {
@@ -2367,7 +2463,8 @@ const rgCount = rg => {   // 用位置算：南化、曾文水庫的資料放在
   const P = D.counties.features.filter(f => REGIONS[rg].counties.includes(f.properties.name));
   return D.nodes.features.filter(f => !String(f.properties.kind).startsWith('desal') && P.some(c => inGeom(f.geometry.coordinates, c.geometry))).length;
 };
-function goRegion(rg) {
+async function goRegion(rg) {
+  if (!STAGE1_DONE) await loadStage1();
   setRegion(rg, true); if (PVIEW !== 'start' && PVIEW !== 'home') return;
   if (PN !== 'home') return; setView('home');
   const cs = REGIONS[rg].counties; $('selCounty').value = cs.length === 1 && TOWN[cs[0]] ? cs[0] : ''; fillTowns(); syncDemoBtn();
@@ -2450,6 +2547,7 @@ function findIndex() {
 }
 function pickPlace(c, t) { if (PN !== 'home') showPanel('home'); $('selCounty').value = c; fillTowns(); $('selTown').value = t; $('selTown').onchange(); }
 function findRun() {
+  if (!STAGE1_DONE) { loadStage1().then(findRun); return; }
   const q = fNorm($('find').value), box = $('findList'); let L;
   if (!q) { const I = findIndex(), pick = (t, k) => I.find(x => x.t === t && x.k === k); L = [pick('高雄市三民區', '地方'), pick('新竹市東區', '地方'), pick('臺南市中西區', '地方'), pick('50嵐', '手搖飲'), I.find(x => x.k === '飲料' && x.t.includes('榮泉'))].filter(Boolean); }
   else {
@@ -2614,9 +2712,12 @@ function buildDrinkTabs() {
 
 /* ================= 12-23 刪減：水情、圖層極簡；裁罰改成跟著你的水路看；重點飲料；手機版 ================= */
 /* ---------- 水情：一行狀態，加上水庫 ---------- */
-function waterIds() {   // 這條水路會用到的水庫；河水為主的，列出會來補水的
+function waterIds() {   // 這條水路會用到的水庫；涵蓋主／聯合供水淨水場與所有水庫節點
   if (!PRIMARY) return RES_IDS(REGION).slice(0, 3);
-  const ids = []; for (const s of D.J.journeys[PRIMARY] || []) if (s.k === 'reservoir') ids.push(...(s.refs || [s.ref]));
+  const ids = [], pids = SEL?.plants?.length ? [PRIMARY, ...SEL.plants.filter(p => p !== PRIMARY)] : [PRIMARY];
+  for (const pid of pids) for (const s of D.J.journeys[pid] || []) {
+    for (const r of (s.refs || [s.ref]).filter(Boolean)) if (s.k === 'reservoir' || NODE.get(r)?.kind === 'reservoir') ids.push(r);
+  }
   if (ids.length) return [...new Set(ids)];
   if (REGION === 'kh') return A.steps.some(s => s.k === 'support') ? ['r-30503'] : [];
   return ['twc3-1', 'twc3-2', 'twc3-3'].includes(PRIMARY) ? ['r-10405', 'r-10401'] : [];
@@ -2778,15 +2879,15 @@ function loadDetail(rg) {
   if (OLD_RG.includes(rg)) {
     return DET.old ||= (async () => {
       const get = async u => { try { const r = await fetch(u); return r.ok ? r.json() : null; } catch (e) { return null; } };
-      const [trees, st] = await Promise.all([get('tw/trees.json'), get('tw/streams.geojson'), ...OLD_RG.map(loadRoads)]);
-      if (st) D.rivers.features.push(...st.features); if (trees) BV.trees.push(...trees.d.map(a => treeF(...a))); pushBase();
+      // 略過未顯示的 tw/trees.json（省下 1.22MB 下載與解析）
+      const [st] = await Promise.all([get('tw/streams.geojson'), ...OLD_RG.map(loadRoads)]);
+      if (st) D.rivers.features.push(...st.features); pushBase();
     })();
   }
   return DET[rg] ||= (async () => {
     let j; try { const r = await fetch(`tw/r/${rg}_d.json`); if (!r.ok) throw new Error(r.status); j = await r.json(); } catch (e) { DET[rg] = null; return; }
     if (j.v) { const g = topoGeoms(j.v); for (const f of D[rg].vill.features) f.geometry = g.get(f.properties.code) || f.geometry; }
     D.rivers.features.push(...(j.r2 || []).map(([n, a]) => ({ type: 'Feature', properties: { name: n, rank: 2, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })), ...(j.r3 || []).map(a => ({ type: 'Feature', properties: { name: '', rank: 3, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
-    const T = j.trees || []; for (let i = 0; i < T.length; i += 5) BV.trees.push(treeF(T[i], T[i + 1], T[i + 2], T[i + 3], T[i + 4]));
     pushBase();
     if (SEL && MAP_READY && SEL.feats.some(f => rgOf(f.properties) === rg)) paintPlace();
     return j;
@@ -2961,6 +3062,22 @@ function pkMarks(P) {
   PKS.marks.forEach(m => m.remove()); PKS.marks = P.pts.map(p => { const el = document.createElement('div'); el.className = `pkm r-${p.r} a-${p.a || 'b'}`; el.innerHTML = `<i></i><span>${esc(p.n)}</span>`; el.title = `${PK_RO[p.r]}・位置：${p.src}`; return new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(p.p).addTo(map); });
 }
 function pkClose() { if (!PKS.on) return; PKS.on = null; pkNow(); PKS.flows = []; PKS.marks.forEach(m => m.remove()); PKS.marks = []; $('info').classList.remove('pk'); if (MAP_READY) map.getSource('pkf').setData(FC()); if (PKS.was) { Object.assign(ON, PKS.was); PKS.was = null; applyToggles(); } }
+
+window.__tea = {
+  get map() { return map; },
+  get ready() { return MAP_READY; },
+  get region() { return REGION; },
+  get primary() { return PRIMARY; },
+  get sel() { return SEL; },
+  get regions() { return REGIONS; },
+  get terrain() { return lowEnd ? null : { source: 'dem', exaggeration: 1.35 }; },
+  pad: () => mapPad(),
+  showPanel,
+  setRegion,
+  readyP: () => loadStage1(),
+  onReady: fn => { if (MAP_READY) fn(); else TEA_CBS.push(fn); },
+  onRegion: fn => { TEA_RG_CBS.push(fn); }
+};
 
 boot().catch(e => { console.error(e); $('updated').textContent = '資料讀取失敗，請重新整理'; });
 })();
