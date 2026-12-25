@@ -12,7 +12,7 @@ const abs = p => new URL(p, location.href).href;
 const fmt1 = v => (v == null || isNaN(v) ? '—' : Number(v).toFixed(1));
 
 // 水文圖誌編輯風配色：暖石膏紙底、深水墨藍河川、焦糖赭紅警示
-const PAL = { sea: '#e2e9ec', land: '#f4f2ec', landFar: '#eae7df', border: '#b5b0a4', town: '#b8b3a7', vill: '#d4d0c5', river: '#1e7594', riverArea: '#c4dde6',
+const PAL = { sea: '#e6ecef', land: '#f7f5ef', landFar: '#eae7df', border: '#b5b0a4', town: '#b8b3a7', vill: '#d4d0c5', river: '#1e7594', riverArea: '#c4dde6',
   water: '#3b8da8', silt: '#b88346', clean: '#1f7a96', rust: '#a63d2f', ink: '#1d1d1b', muted: '#6c6960', green: '#0f5c78', paper: '#fcfbf8', support: '#4b6785' };
 const PLANT_COL = ['#0f5c78', '#3c7b8c', '#5b7e68', '#875e2b'];
 const PARK_COL = { sci: '#c46835', ind: '#d48a5a', plan: '#e2b48d' };   // 園區：低飽和赭橘系
@@ -319,11 +319,12 @@ function makeMap() {
   };
   if (!lowEnd) style.terrain = { source: 'dem', exaggeration: 1.35 };
   // 天空與霧：暖石膏紙質地平線
-  style.sky = { 'sky-color': '#e2e9ec', 'horizon-color': '#f5f3ec', 'fog-color': '#f2f0e9', 'sky-horizon-blend': .55, 'horizon-fog-blend': .6, 'fog-ground-blend': .35, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 8, 1, 12, .6] };
+  style.sky = { 'sky-color': '#e6ecef', 'horizon-color': '#f7f5ef', 'fog-color': '#f2f0e9', 'sky-horizon-blend': .55, 'horizon-fog-blend': .6, 'fog-ground-blend': .35, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 8, 1, 12, .6] };
   const allTw = !location.hash;   // 沒有指定地區或村里：先看全台，四區的位置一次看得到
   map = window.__map = new maplibregl.Map({ container: 'map', style, ...REGIONS[REGION].view, ...(allTw ? { pitch: 0, bearing: 0 } : {}), maxPitch: 70, maxBounds: TW_LOCK, attributionControl: false, dragRotate: true, cooperativeGestures: false });
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '地形：內政部地政司 2026 年 20 公尺數值地形（部分 Copernicus DEM）｜地面：© ESA WorldCover 2021（CC BY 4.0）｜河川、道路：© OpenStreetMap 貢獻者（ODbL）｜其他：內政部、水利署、環境部' }), 'bottom-right');
-  map.once('load', () => { const at = document.querySelector('.maplibregl-ctrl-attrib'); if (at) { at.classList.remove('maplibregl-compact-show'); at.removeAttribute('open'); } });   // 版權列預設收成 i 按鈕，不蓋住圖例
+  const foldAttr = () => { const at = document.querySelector('.maplibregl-ctrl-attrib'); if (at) { at.classList.remove('maplibregl-compact-show'); at.removeAttribute('open'); } };
+  map.once('load', foldAttr); map.once('idle', foldAttr);   // 版權列預設收成 i 按鈕，不蓋住圖例
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
   if (allTw) map.fitBounds(TW_B, { padding: mapPad(), pitch: 0, bearing: 0, duration: 0 });
   map.on('styleimagemissing', e => makeImage(e.id));
@@ -879,6 +880,7 @@ function buildUI() {
     <span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${PEN_COL};box-shadow:0 0 0 1.5px #fcfbf8"></i>上游水污染裁罰點（點「在地圖上看」顯示）</span>`;
   $('legendBtn2').onclick = () => $('legendBtn').click();
   $('legendBtn').onclick = () => { const h = !$('legend').hidden; $('legend').hidden = h; $('legendBtn').setAttribute('aria-expanded', String(!h)); };
+$('lgClose').onclick = () => { if (!$('legend').hidden) $('legendBtn').click(); };
   document.querySelectorAll('.rail [data-pn]').forEach(b => b.onclick = () => showPanel(PN === b.dataset.pn ? (narrow() ? 'home' : null) : b.dataset.pn));
   document.querySelectorAll('.pn [data-close]').forEach(b => b.onclick = () => showPanel(narrow() ? 'home' : null));
   buildPhone();
@@ -2456,7 +2458,7 @@ function findRun() {
     const n = {}; L = L.filter(x => { const g = x.k === '地方' || x.k === '飲料' || x.k === '手搖飲' || x.k === '工廠' ? x.k : '設施'; return (n[g] = (n[g] || 0) + 1) <= (g === '地方' ? 6 : 4); }).slice(0, 12);
   }
   FHIT = L; FCUR = q && L.length ? 0 : -1; box.hidden = false; $('find').setAttribute('aria-expanded', 'true');
-  box.innerHTML = (q ? '' : '<li class="fh" role="presentation">試試看</li>') + (L.length ? L.map((x, i) => `<li role="option" id="fo-${i}" data-i="${i}" aria-selected="${i === FCUR}"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<em>${esc(x.k)}</em></li>`).join('') : `<li class="fh" role="presentation">找不到「${esc($('find').value.trim())}」。目前只收錄新竹、苗栗、臺南、高雄的地方和飲料工廠。手搖飲找不到店名時，搜尋「手搖飲」。</li>`);
+  box.innerHTML = (q ? '' : '<li class="fh" role="presentation">試試看</li>') + (L.length ? L.map((x, i) => `<li role="option" id="fo-${i}" data-i="${i}" aria-selected="${i === FCUR}"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<em>${esc(x.k)}</em></li>`).join('') : `<li class="fh" role="presentation">找不到「${esc($('find').value.trim())}」。可以試試縣市、鄉鎮市區、淨水場、飲料或工廠名稱。手搖飲找不到店名時，搜尋「手搖飲」。</li>`);
   box.querySelectorAll('[data-i]').forEach(li => { li.onpointerdown = e => e.preventDefault(); li.onclick = () => findGo(+li.dataset.i); });
   findMark();
 }
@@ -2626,9 +2628,9 @@ function renderCards() {
     box.innerHTML = `<ul class="wlist">${RG_ORDER().map(rg => { const w = rgWord(rg); return `<li><button type="button" data-ovgo="${rg}"><b>${esc(REGIONS[rg].name)}</b>${ovStat(w)}<em>${esc(w.f || '')}</em></button></li>`; }).join('')}</ul><p class="fine">${wra}</p>`;
     box.querySelectorAll('[data-ovgo]').forEach(b => b.onclick = () => goRegion(b.dataset.ovgo)); return;
   }
-  const w = rgWord(REGION), ids = waterIds().filter(id => NODE.has(id) && resPct(id) != null), day = ids.map(id => RESV.get(id.slice(2))?.observed?.slice(5, 10).replace('-', '/')).filter(Boolean)[0];
+  const w = rgWord(REGION), resAll = waterIds().filter(id => NODE.has(id) && NODE.get(id).kind === 'reservoir'), ids = resAll.filter(id => resPct(id) != null), day = ids.map(id => RESV.get(id.slice(2))?.observed?.slice(5, 10).replace('-', '/')).filter(Boolean)[0];
   box.innerHTML = `<p class="wnow">${ovStat(w)}<em>${esc(REGIONS[REGION].name)}</em></p>`
-    + (ids.length ? ids.map(id => { const p = resPct(id); return `<div class="ovres"><span>${esc(NODE.get(id).name.replace(/（.*?）/g, ''))}</span><span class="bar" aria-hidden="true"><i style="width:${p}%"></i></span><b>${Math.round(p)}%</b></div>`; }).join('') : '<p class="wno">這條水路不經過水庫。</p>')
+    + (ids.length ? ids.map(id => { const p = resPct(id); return `<div class="ovres"><span>${esc(NODE.get(id).name.replace(/（.*?）/g, ''))}</span><span class="bar" aria-hidden="true"><i style="width:${p}%"></i></span><b>${Math.round(p)}%</b></div>`; }).join('') : `<p class="wno">${resAll.length ? `這條水路經過${esc(resAll.map(id => NODE.get(id).name.replace(/（.*?）/g, '')).join('、'))}，但目前查不到即時蓄水率。` : '這條水路不經過水庫。'}</p>`)
     + `<p class="fine">${day ? `蓄水率 ${esc(day)}。` : ''}${wra}</p>`;
 }
 const renderOverview = renderCards;

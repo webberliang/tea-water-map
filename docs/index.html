@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="app.css?v=47">
+<link rel="stylesheet" href="app.css?v=49">
 </head>
 <body>
 <header class="top">
@@ -19,7 +19,7 @@
   </button>
   <span class="sep" aria-hidden="true"></span>
   <span class="tagline">台灣水文圖誌</span>
-  <div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500" fill="none" stroke="currentColor" stroke-width="1.600"/><path d="m12.800 12.800 4.200 4.200" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg><input id="find" type="search" placeholder="搜尋縣市、鄉鎮、飲料或淨水場" aria-label="搜尋地名、飲料、工廠或淨水場" role="combobox" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" autocomplete="off" enterkeyhint="search"><ul id="findList" role="listbox" aria-label="搜尋結果" hidden></ul></div>
+  <div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500" fill="none" stroke="currentColor" stroke-width="1.600"/><path d="m12.800 12.800 4.200 4.200" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg><input id="find" type="search" placeholder="搜尋地名、飲料、淨水場" aria-label="搜尋地名、飲料、工廠或淨水場" role="combobox" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" autocomplete="off" enterkeyhint="search"><ul id="findList" role="listbox" aria-label="搜尋結果" hidden></ul></div>
   <button type="button" class="menubtn" id="menuBtn" aria-label="更多：水情、圖層、圖例、關於" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.500 6h13M3.500 10h13M3.500 14h13" stroke="currentColor" stroke-width="1.600" stroke-linecap="round"/></svg></button>
   <nav class="toplinks" aria-label="延伸閱讀與立體檢視">
     <a class="layerlink" href="layers/index.html" title="每個縣市的水都拆成五層立體模型">分層 3D 地圖</a>
@@ -55,21 +55,21 @@
           <div class="doors">
             <div class="door d-home">
               <button type="button" class="door-go" data-go="home">
-                <i class="lgi g-home" aria-hidden="true"></i>
+                <i class="num" aria-hidden="true">01</i>
                 <b>我家的水</b><span>選你住的鄉鎮市區與村里</span></button>
-              <button type="button" class="try" data-try="home"><span>範例</span><span>高雄三民區</span></button>
+              <button type="button" class="try" data-try="home">試試看：<u>高雄三民區</u><em aria-hidden="true">→</em></button>
             </div>
             <div class="door d-drink">
               <button type="button" class="door-go" data-go="drink">
-                <i class="lgi g-drink" aria-hidden="true"></i>
+                <i class="num" aria-hidden="true">02</i>
                 <b>飲料的水</b><span>手搖飲店家與瓶裝製造廠</span></button>
-              <button type="button" class="try" data-try="drink"><span>範例</span><span>榮泉彈珠汽水</span></button>
+              <button type="button" class="try" data-try="drink">試試看：<u>榮泉彈珠汽水</u><em aria-hidden="true">→</em></button>
             </div>
             <div class="door d-park">
               <button type="button" class="door-go" data-go="park">
-                <i class="lgi g-park" aria-hidden="true"></i>
+                <i class="num" aria-hidden="true">03</i>
                 <b>園區的水</b><span>科學園區進水、回收與放流</span></button>
-              <button type="button" class="try" data-try="park"><span>範例</span><span>竹科新竹園區</span></button>
+              <button type="button" class="try" data-try="park">試試看：<u>竹科新竹園區</u><em aria-hidden="true">→</em></button>
             </div>
           </div>
           <button type="button" class="lastgo" id="lastBtn" hidden></button>
@@ -182,7 +182,7 @@
       <button class="sq light lgm" id="legendBtn2" type="button" aria-label="圖例" title="圖例"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 3.5h3M1.5 8h3M1.5 12.5h3" stroke="#0f5c78" stroke-width="2.2" stroke-linecap="round"/><path d="M7.5 3.5h7M7.5 8h7M7.5 12.5h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
     </div>
 
-    <div class="legendbox"><div class="legend" id="legend" hidden></div></div>
+    <div class="legendbox"><div class="legend" id="legend" hidden></div><button type="button" class="x lgclose" id="lgClose" aria-label="關閉圖例" title="關閉圖例">×</button></div>
     <div class="lgbar" id="mapNote"><span class="lgitems" id="lgItems"></span><button class="linkbtn lgall" id="legendBtn" type="button" aria-expanded="false" aria-controls="legend">圖例說明</button><span class="lgnote">管線多為推定・<button class="linkbtn" id="aboutBtn2" type="button">資料來源</button></span></div>
 
     <article class="info" id="info" hidden aria-live="polite">
@@ -204,6 +204,6 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
-<script src="app.js?v=94"></script>
+<script src="app.js?v=96"></script>
 </body>
 </html>
