@@ -271,7 +271,18 @@ button.brand {
 .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #e2e9ec; }
 #map { position: absolute; inset: 0; }
 .maplibregl-canvas { outline: none; }
-.maplibregl-ctrl-attrib { font-size: 10.5px; background: rgba(252, 251, 248, .86) !important; color: #5b5952; }
+.maplibregl-ctrl-attrib { font-size: 10.5px; background: rgba(252, 251, 248, .92) !important; color: #5b5952; }
+.maplibregl-ctrl-attrib.maplibregl-compact-show {
+  max-width: min(380px, calc(100vw - var(--side-w) - 48px));
+  white-space: normal;
+  line-height: 1.48;
+  padding: 6px 28px 6px 10px !important;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-sm) !important;
+  box-shadow: var(--shadow-sm);
+}
+body.pn-closed .maplibregl-ctrl-attrib.maplibregl-compact-show { max-width: min(420px, calc(100vw - 48px)); }
+.maplibregl-ctrl-bottom-right { z-index: 6; }
 .maplibregl-ctrl-group {
   border-radius: var(--r-sm) !important;
   box-shadow: var(--shadow-sm) !important;
@@ -1313,7 +1324,7 @@ body.pn-closed .rail button {
   display: flex;
   align-items: center;
   gap: 6px 14px;
-  max-width: calc(100% - var(--side-w) - 76px);
+  max-width: calc(100% - var(--side-w) - 104px);
   padding: 6px 12px;
   border: 1px solid var(--rule);
   border-radius: var(--r-sm);

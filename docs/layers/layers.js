@@ -206,9 +206,9 @@ function sync() {
   $('foldBtn').setAttribute('aria-pressed', String(ST.want < 2)); $('foldBtn').textContent = ST.want < 2 ? '分開五層' : '疊回一張'; $('spinBtn').setAttribute('aria-pressed', String(ST.spin)); $('spinBtn').textContent = ST.spin ? '停止旋轉' : '自動旋轉';
   GROUPS.forEach((g, i) => { g.visible = ST.solo < 0 || ST.solo === i || i === 0; }); say(); frame();
 }
-function frame() {   // 依畫面形狀決定鏡頭距離，整疊放得下
+function frame() {   // 依畫面形狀決定鏡頭距離，讓五層展開後完整落在視窗中央
   const open = ST.want > 2, one = ST.solo >= 0, a = innerWidth / innerHeight, m = narrow();
-  ST.twant = one ? 8 : open ? ST.want * 4 * .46 : 2; ST.dwant = Math.max(one ? 205 * F : open ? 276 * Math.max(1, F * .97) : 205 * F, (one ? 178 : 196) * F / Math.min(a, 1.1)) * (m ? 1.02 : 1);
+  ST.twant = one ? 8 : open ? ST.want * 4 * .50 : 2; ST.dwant = Math.max(one ? 205 * F : open ? 310 * Math.max(1, F * .98) : 205 * F, (one ? 178 : 214) * F / Math.min(a, 1.15)) * (m ? 1.04 : 1);
 }
 
 async function boot() {
@@ -239,7 +239,7 @@ async function boot() {
   el.addEventListener('pointermove', e => { const o = P.get(e.pointerId); if (!o) return; if (P.size === 1) { ST.th -= (e.clientX - o[0]) * .006; ST.ph = lim(ST.ph - (e.clientY - o[1]) * .005, .12, 1.5); } P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pin) ST.dwant = ST.d = lim(ST.d * pin / d, dmin, dmax); pin = d; } });
   const up = e => { P.delete(e.pointerId); pin = 0; if (!P.size) el.classList.remove('drag'); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   el.addEventListener('wheel', e => { e.preventDefault(); ST.dwant = lim(ST.dwant * Math.exp(e.deltaY * .0012), dmin, dmax); }, { passive: false });
-  const size = () => { const w = el.clientWidth, h = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, narrow() ? 2 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; const pb = narrow() ? document.querySelector('.panel').offsetHeight : 0; cam.setViewOffset(w, h, narrow() ? 0 : -w * .085, narrow() ? pb * .46 : h * .035, w, h); cam.updateProjectionMatrix(); frame(); };
+  const size = () => { const w = el.clientWidth, h = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio || 1, narrow() ? 2 : 1.75)); R.setSize(w, h, false); cam.aspect = w / h; const pb = narrow() ? document.querySelector('.panel').offsetHeight : 0; cam.setViewOffset(w, h, narrow() ? 0 : -w * .085, narrow() ? pb * .46 : -h * .02, w, h); cam.updateProjectionMatrix(); frame(); };
   addEventListener('resize', size); size(); sync(); ST.d = ST.dwant; ST.ty = ST.twant; if (still) { ST.gap = ST.want; LY.forEach((_, i) => { LY[i] = i * ST.want; }); }
   $('loading').hidden = true;
   const v = new T3.Vector3(); let t0 = performance.now(), run = 0;

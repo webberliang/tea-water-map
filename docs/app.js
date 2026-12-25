@@ -142,7 +142,7 @@ function setRegion(rg, fly) {
 function syncRegionUI() {
   document.querySelectorAll('.rgsw [data-rg]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.rg === REGION)); b.hidden = !REGIONS[b.dataset.rg]; });
   document.querySelectorAll('[data-only]').forEach(el => { el.hidden = !el.dataset.only.split(' ').includes(REGION); });
-  $('stage')?.setAttribute('aria-label', `${REGIONS[REGION].name}水路地圖`);
+  $('stage')?.setAttribute('aria-label', OVER() ? '台灣水路地圖' : `${REGIONS[REGION].name}水路地圖`);
   syncLayerUI();
 }
 // 使用者按標題列的「新竹／高雄」：清掉目前選的地方，飛到那一區
@@ -303,17 +303,17 @@ function makeMap() {
       { id: 'hpulse', type: 'circle', source: 'hpulse', paint: { 'circle-radius': 13, 'circle-color': '#dcc79f', 'circle-opacity': .4, 'circle-stroke-color': HIST_COL, 'circle-stroke-width': 1.4 } },
       { id: 'fl-pts-hist', type: 'symbol', source: 'fuliu', filter: FL_PT('hist'), layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': false, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .7, 13, .95] } },
       { id: 'fl-pts-fuliu', type: 'symbol', source: 'fuliu', filter: FL_PT('fuliu'), layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': false, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .78, 12, .96] } },
-      { id: 'town-lbl', type: 'symbol', source: 'townpts', minzoom: 9.4, layout: { 'icon-image': ['concat', 'town-', ['get', 'code']], 'icon-allow-overlap': false, 'icon-padding': 4 } },
-      { id: 'node-lbl', type: 'symbol', source: 'nodes', minzoom: 9.5, filter: MAIN_LBL,
-        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 3,
+      { id: 'town-lbl', type: 'symbol', source: 'townpts', minzoom: 8.8, layout: { 'icon-image': ['concat', 'town-', ['get', 'code']], 'icon-allow-overlap': false, 'icon-padding': 4 } },
+      { id: 'node-lbl', type: 'symbol', source: 'nodes', minzoom: 8.8, filter: MAIN_LBL,
+        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 14], 'icon-allow-overlap': false, 'icon-padding': 4,
           'symbol-sort-key': ['match', ['get', 'kind'], 'reservoir', 1, 'weir', 2, 3] } },
       { id: 'node-lbl2', type: 'symbol', source: 'nodes', minzoom: 11.2, filter: ['all', ['!', ['has', 'dup']], ['!', MAIN_LBL]],
-        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 3 } },
-      { id: 'subs-lbl', type: 'symbol', source: 'subs', minzoom: 10.4, filter: ['==', ['get', 'pid'], ''], layout: { 'icon-image': ['concat', 'sb-', ['to-string', ['get', 'id']]], 'icon-anchor': 'top', 'icon-offset': [0, 8], 'icon-allow-overlap': false, 'icon-padding': 2 } },
+        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 14], 'icon-allow-overlap': false, 'icon-padding': 4 } },
+      { id: 'subs-lbl', type: 'symbol', source: 'subs', minzoom: 10.4, filter: ['==', ['get', 'pid'], ''], layout: { 'icon-image': ['concat', 'sb-', ['to-string', ['get', 'id']]], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 3 } },
       { id: 'drinks', type: 'symbol', source: 'drinks', layout: { 'icon-image': ['concat', 'ic-drink-', ['get', 'kind']], 'icon-allow-overlap': false, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .76, 12, .95] } },
-      { id: 'drinks-lbl', type: 'symbol', source: 'drinks', minzoom: 10.6, layout: { 'icon-image': ['concat', 'dl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 2 } },
-      { id: 'fl-lbl-hist', type: 'symbol', source: 'fuliu', minzoom: 11.6, filter: FL_PT('hist'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 2 } },
-      { id: 'fl-lbl-fuliu', type: 'symbol', source: 'fuliu', minzoom: 10.6, filter: FL_PT('fuliu'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 2 } },
+      { id: 'drinks-lbl', type: 'symbol', source: 'drinks', minzoom: 10.6, layout: { 'icon-image': ['concat', 'dl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 13], 'icon-allow-overlap': false, 'icon-padding': 3 } },
+      { id: 'fl-lbl-hist', type: 'symbol', source: 'fuliu', minzoom: 11.6, filter: FL_PT('hist'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 13], 'icon-allow-overlap': false, 'icon-padding': 3 } },
+      { id: 'fl-lbl-fuliu', type: 'symbol', source: 'fuliu', minzoom: 10.6, filter: FL_PT('fuliu'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 13], 'icon-allow-overlap': false, 'icon-padding': 3 } },
       { id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 8, .7, 16, 180], 'circle-color': '#a63d2f', 'circle-opacity': .16, 'circle-blur': .5, 'circle-stroke-color': '#a63d2f', 'circle-stroke-width': 1, 'circle-stroke-opacity': .5 } }
     ]
   };
@@ -2387,7 +2387,7 @@ let OV = null;
 function syncOver() {
   const o = OVER();   // 縮到太小時小卡會互相蓋住，只留圓點
   document.body.classList.toggle('over', o); document.body.classList.toggle('tight', o && map.project([121, 24]).y - map.project([121, 25]).y < 130);
-  if (o === OV) return; OV = o; syncBadges(); paintFocus();
+  if (o === OV) return; OV = o; syncBadges(); paintFocus(); $('stage')?.setAttribute('aria-label', o ? '台灣水路地圖' : `${REGIONS[REGION].name}水路地圖`);
 }
 function syncDemoBtn() { const b = $('demoGo'), d = DEMO[REGION]; if (!b || !d) return; b.textContent = `先看範例：${d[0]}${d[1]}`; b.hidden = !!SEL; b.onclick = () => { const s = $('selCounty'); s.value = d[0]; fillTowns(); $('selTown').value = d[1]; $('selTown').onchange(); }; }
 

@@ -167,7 +167,7 @@ function doLayout(W){
       c.forEach((n, i) => pos[n.id] = i);
     });
   }
-  const GAP = 27, TOP = 54, padL = 46, padR = 14;
+  const GAP = 27, TOP = 54, padL = 22, padR = 14;
   const cw = (W - padL - padR) / K.layers.length;
   // 每一欄內部等距排列，整欄只上下平移：往鄰居的平均高度靠，但不超出最高那一欄的範圍
   const rows = Math.max(...cols.map(c => c.length));
@@ -191,7 +191,7 @@ function doLayout(W){
 function cut(s, w){ let o = '', acc = 0; for (const ch of s) { acc += ch.charCodeAt(0) > 255 ? 13.2 : 7.4; if (acc > w) return o + '…'; o += ch; } return o; }
 
 function draw(){
-  const W = Math.max($('gw').clientWidth, 1240);
+  const W = Math.max($('gw').clientWidth, 1160);
   if (!layout || W !== lastW) { layout = doLayout(W); lastW = W; }
   const {P, H, cw, padL} = layout, svg = $('g');
   svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
