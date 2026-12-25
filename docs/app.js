@@ -11,10 +11,10 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const abs = p => new URL(p, location.href).href;
 const fmt1 = v => (v == null || isNaN(v) ? '—' : Number(v).toFixed(1));
 
-// 水文圖誌編輯風配色：暖石膏紙底、深水墨藍河川、焦糖赭紅警示
-const PAL = { sea: '#e6ecef', land: '#f7f5ef', landFar: '#eae7df', border: '#b5b0a4', town: '#b8b3a7', vill: '#d4d0c5', river: '#1e7594', riverArea: '#c4dde6',
-  water: '#3b8da8', silt: '#b88346', clean: '#1f7a96', rust: '#a63d2f', ink: '#1d1d1b', muted: '#6c6960', green: '#0f5c78', paper: '#fcfbf8', support: '#4b6785' };
-const PLANT_COL = ['#0f5c78', '#3c7b8c', '#5b7e68', '#875e2b'];
+// 現代地圖誌配色：低飽和灰藍紙感海洋 (#e6ecef) × 溫潤米白陸地 (#f7f5ef) × 深靛藍水系 (#1d5b79)
+const PAL = { sea: '#e6ecef', land: '#f7f5ef', landFar: '#eceae2', border: '#c2bfb5', town: '#c4c1b7', vill: '#dad7ce', river: '#1d5b79', riverArea: '#c8dfe7',
+  water: '#367c98', silt: '#b3834a', clean: '#1d5b79', rust: '#9e3f33', ink: '#182026', muted: '#68747d', green: '#1d5b79', paper: '#f9f8f4', support: '#4b6882' };
+const PLANT_COL = ['#1d5b79', '#3d7c8f', '#5d7e6c', '#825d2e'];
 const PARK_COL = { sci: '#c46835', ind: '#d48a5a', plan: '#e2b48d' };   // 園區：低飽和赭橘系
 const PARK_BOX_COL = ['match', ['get', 't'], 0, '#b55622', 1, '#c46835', 2, '#d47f4a', '#a84b1c'];
 const HOME_COL = '#e8c85e', HOME_EDGE = '#9e7914';   // 選的地方：溫潤編輯金黃
@@ -205,9 +205,9 @@ function makeMap() {
       ...(TB ? [['basemap', 'basemap', 0], ['basemap-d', 'basemapD', 10.9]].map(([id, source, mz]) => ({ id, type: 'raster', source, minzoom: mz, paint: { 'raster-fade-duration': 0, 'raster-saturation': -0.72, 'raster-contrast': -0.24, 'raster-brightness-min': 0.24, 'raster-brightness-max': 0.98, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0, 8.5, .78] } })) : []),
       { id: 'hillshade', type: 'hillshade', source: 'demhs', layout: { visibility: 'visible' }, paint: { 'hillshade-shadow-color': '#8a9196', 'hillshade-highlight-color': '#fdfcf8', 'hillshade-accent-color': '#b4afa2', 'hillshade-exaggeration': .28, 'hillshade-illumination-direction': 305 } },
       { id: 'far-veil', type: 'fill', source: 'counties', filter: ['!', ['get', 'hc']], paint: { 'fill-color': PAL.landFar, 'fill-opacity': .45 } },
-      // 全台視角：統一暖霧紙地形底色＋細石膏灰縣市線，取代彩色拼布
-      { id: 'rg-fill', type: 'fill', source: 'counties', filter: ['get', 'hc'], paint: { 'fill-color': '#f5f3ec', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7.5, .52, 8.5, .18, 9.4, 0] } },
-      { id: 'rg-line', type: 'line', source: 'counties', filter: ['get', 'hc'], maxzoom: 9.4, paint: { 'line-color': '#a8a396', 'line-width': 0.95, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, .8, 9.2, 0] } },
+      // 全台視角：溫潤米白紙感地形底色＋極淡縣市線
+      { id: 'rg-fill', type: 'fill', source: 'counties', filter: ['get', 'hc'], paint: { 'fill-color': '#f7f5ef', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7.5, .52, 8.5, .18, 9.4, 0] } },
+      { id: 'rg-line', type: 'line', source: 'counties', filter: ['get', 'hc'], maxzoom: 9.4, paint: { 'line-color': '#b7b4aa', 'line-width': 0.85, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, .75, 9.2, 0] } },
       // 街區（OSM 住宅／商業／工業用地）與道路：低對比暖灰退至背景
       { id: 'urban-fill', type: 'fill', source: 'urban', layout: { visibility: 'none' }, paint: { 'fill-color': ['case', ['==', ['get', 'ind'], 1], '#eae7df', '#f6f4ee'], 'fill-opacity': .85 } },
       { id: 'urban-line', type: 'line', source: 'urban', minzoom: 9.5, layout: { visibility: 'none' }, paint: { 'line-color': '#cfcbc0', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, .35, 14, .9] } },
@@ -267,7 +267,7 @@ function makeMap() {
       { id: 'pkf-line', type: 'line', source: 'pkf', filter: ['!=', ['get', 'k'], 'plan'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['case', ['==', ['get', 'on'], 1], 5, 3.2], 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .95] } },
       { id: 'pkf-plan', type: 'line', source: 'pkf', filter: ['==', ['get', 'k'], 'plan'], paint: { 'line-color': ['get', 'c'], 'line-width': 2.8, 'line-dasharray': [1.6, 1.4], 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .9] } },
       { id: 'hl-glow', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#fcfbf8', 'line-width': 10, 'line-blur': 4, 'line-opacity': ['match', ['get', 'dim'], 2, .2, 1, .5, .88] } },
-      { id: 'hl-line', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#0f5c78', 'line-width': ['case', ['==', ['get', 'on'], 1], 5.2, 3.2], 'line-opacity': ['match', ['get', 'dim'], 2, .22, 1, .5, 1] } },
+      { id: 'hl-line', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#1d5b79', 'line-width': ['case', ['==', ['get', 'on'], 1], 5.2, 3.2], 'line-opacity': ['match', ['get', 'dim'], 2, .22, 1, .5, 1] } },
       { id: 'hl-pipe', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#355c73', 'line-width': ['case', ['==', ['get', 'on'], 1], 4.0, 2.4], 'line-dasharray': [2, 1.5], 'line-opacity': ['match', ['get', 'dim'], 2, .22, 1, .5, 1] } },
       { id: 'support-line', type: 'line', source: 'support', minzoom: OVER_Z, filter: ['==', ['get', 'status'], 'support'], layout: { 'line-cap': 'round' }, paint: { 'line-color': PAL.support, 'line-width': 2.4, 'line-opacity': .75, 'line-dasharray': [3, 2] } },
       { id: 'support-building', type: 'line', source: 'support', minzoom: OVER_Z, filter: ['==', ['get', 'status'], 'building'], paint: { 'line-color': PAL.rust, 'line-width': 2.2, 'line-opacity': .85, 'line-dasharray': [1.2, 1.6] } },
@@ -1085,7 +1085,7 @@ function pointAt(pl, s) {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 const SUPPORT_FLOWS = [];
-const FLOW_COL = '#0f5c78';   // 水流光點：深水墨藍
+const FLOW_COL = '#1d5b79';   // 水流光點：深靛藍
 let SUPPORT_ON = null;        // 跨區支援：點了哪一條才顯示那一條的水流
 /* 光點遮擋：3D 時從鏡頭到水路上每 400 公尺取一點，沿視線取 9 個點比地形高度，被山擋住就不畫。
    每格只算約 350 次地形高度（約 2 毫秒），分好幾格輪流更新 */
@@ -2395,7 +2395,7 @@ function syncDemoBtn() { const b = $('demoGo'), d = DEMO[REGION]; if (!b || !d) 
 
 /* ---------- 常駐圖例：跟著目前畫面換內容 ---------- */
 const LG = {
-  dot: ['<rect x="1.5" y="4" width="15" height="10" rx="2" fill="#fcfbf8" stroke="#1d1d1b" stroke-opacity=".28" stroke-width="1"/><circle cx="5.5" cy="9" r="2.2" fill="#0f5c78"/>', '點縣市名看水源'],
+  dot: ['<text x="9" y="12.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#182026" font-family="serif">臺</text>', '點縣市名看水源'],
   lamp: ['<circle cx="9" cy="9" r="4.5" fill="#387a52"/>', '供水燈號'],
   river: ['<path d="M1 11c4-6 6 3 16-4" fill="none" stroke="#1a6d8a" stroke-width="2.2" stroke-linecap="round"/>', '河川'],
   res: ['<circle cx="9" cy="9" r="6.8" fill="#f6f4ee" stroke="#0f5c78" stroke-width="1.3"/><path d="M2.6 8h12.8a6.4 6.4 0 0 1-12.8 0Z" fill="#1e7594"/>', '水庫（水位＝蓄水率）'],
