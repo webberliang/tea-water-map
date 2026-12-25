@@ -3,83 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>大新竹自來水知識圖譜</title>
+<title>茶水表｜大新竹自來水知識圖譜</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE work：給一般讀者看的技術圖，像水公司的系統圖，精確、有層次
-   IDEA 自來水系統圖：從山上的集水區一路往右流到水龍頭，每一欄是一個環節
-   PICTURE 九欄分層的關係網，曲線是關係；點一個節點，往下游或往上游把連鎖路徑點亮
-   COLOUR 白底、深水藍 #0b4f6c 為主色帶，青綠 #3f7f7c 輔助，紅 #c93a32 只標污染與連鎖影響
-   TYPE Noto Sans TC 700 標題＋Noto Sans TC 400 內文
-   LAYOUT 桌機：深藍標題帶（標題、發現、情境按鈕）→ 全寬圖譜 → 兩欄（節點細節｜分析結果）→ 排名長條 → 資料來源；手機：同順序單欄，圖譜可左右捲 */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c171c);--ink:light-dark(#14212a,#e3ebef);--mute:light-dark(#5b6b75,#9fb0b9);--line:light-dark(#d9e1e5,#24353d);--panel:light-dark(#f3f7f8,#12232a);--deep:#0b4f6c;--teal:light-dark(#3f7f7c,#6fb3ae);--hot:light-dark(#c93a32,#ff7a6e);--edge:light-dark(#9aa9b1,#4f646e)}
+/* 茶水表｜大新竹自來水知識圖譜 — Editorial Hydrological Atlas (The Reporter Style) */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ee,#121619);--surface:light-dark(#fcfbf8,#181d21);--ink:light-dark(#1d1d1b,#efece6);--mute:light-dark(#6c6960,#939ca1);--line:light-dark(#ddd9ce,#2b343c);--panel:light-dark(#fcfbf8,#181d21);--deep:#0f5c78;--teal:light-dark(#3b7a6c,#68ad9e);--hot:light-dark(#a63d2f,#e07260);--edge:light-dark(#9e9a8e,#55626b);--serif:"Noto Serif TC","Songti TC",Georgia,serif;--sans:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;overflow-x:clip}
-.band{padding:clamp(22px,3.4vw,44px) max(4vw,16px)}
-.top{background:var(--deep);color:#eef6f8}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.68 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding:clamp(22px,3.2vw,40px) max(4vw,16px)}
+.top{background:#12252e;color:#f2efe8;border-bottom:3px solid var(--hot)}
 .wrap{max-width:1240px;margin:0 auto}
-h1{font-size:clamp(30px,4.2vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;text-wrap:balance}
-.lead{font-size:17px;max-width:62em;margin:0 0 16px;color:#d6e8ee}
+.backlink{display:inline-flex;align-items:center;gap:6px;margin-bottom:14px;font:500 13px/1 var(--sans);color:#b7d4de;text-decoration:none;padding:6px 10px;border:1px solid rgba(183,212,222,.3);border-radius:3px}
+.backlink:hover{background:rgba(255,255,255,.08);color:#fff}
+h1{font:700 clamp(28px,4vw,42px)/1.18 var(--serif);letter-spacing:.01em;margin:0 0 12px;text-wrap:balance}
+.lead{font-size:16px;max-width:60em;margin:0 0 18px;color:#d2e0e5;line-height:1.72}
 .lead b{color:#fff}
-.figs{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0 0 18px}
-.figs div{font-size:14px;color:#bcd8e0}.figs b{display:block;font-size:26px;color:#fff;line-height:1.1;font-variant-numeric:tabular-nums}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips button{font:inherit;font-size:15px;border:1px solid #6fa3b5;background:transparent;color:#fff;border-radius:22px;padding:8px 14px;min-height:44px;cursor:pointer}
-.chips button:hover,.chips button[aria-pressed=true]{background:#fff;color:var(--deep)}
-.chips button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,g.n:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
-.tools{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 10px}
-.tools label{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px;white-space:nowrap}
-input,select{font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+.figs{display:flex;flex-wrap:wrap;gap:10px 28px;margin:0 0 20px;padding-top:14px;border-top:1px solid rgba(255,255,255,.16)}
+.figs div{font-size:13px;color:#a9c2cc}.figs b{display:block;font:700 25px/1.15 var(--serif);color:#fff;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips button{font:inherit;font-size:14px;border:1px solid rgba(255,255,255,.32);background:transparent;color:#f2efe8;border-radius:3px;padding:7px 12px;min-height:40px;cursor:pointer}
+.chips button:hover,.chips button[aria-pressed=true]{background:#fcfbf8;color:#12252e;border-color:#fcfbf8;font-weight:600}
+.chips button:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,g.n:focus-visible{outline:2px solid #e0a93b;outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 12px}
+.tools label{font-size:13.5px;color:var(--mute);display:flex;align-items:center;gap:8px;white-space:nowrap}
+input,select{font:inherit;font-size:14.5px;padding:7px 10px;border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink);min-height:38px}
 select{width:15em;max-width:100%}
 #q{width:15em}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
-.legend button{font:inherit;font-size:13px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:16px;padding:4px 10px;min-height:34px;cursor:pointer}
-.legend button[aria-pressed=false]{opacity:.42;text-decoration:line-through}
-.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
-.legend svg{width:30px;height:10px}
-.gw{overflow-x:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:8px 0 0}
+.legend button{font:inherit;font-size:12.5px;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:3px;padding:4px 9px;min-height:32px;cursor:pointer}
+.legend button[aria-pressed=false]{opacity:.4;text-decoration:line-through}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.legend svg{width:28px;height:10px}
+.gw{overflow-x:auto;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface);margin:10px 0 0}
 #g{display:block}
-#g text{font-size:13px;fill:var(--ink);pointer-events:none}
-#g .hd{font-size:13px;font-weight:700;fill:var(--mute)}
-g.n{cursor:pointer}g.n rect{stroke-width:1.2}
-g.n.sel rect{stroke-width:3}
-g.n.dim,path.dim{opacity:.16}
+#g text{font-size:12.5px;fill:var(--ink);pointer-events:none}
+#g .hd{font:700 12.5px var(--serif);fill:var(--mute)}
+g.n{cursor:pointer}g.n rect{stroke-width:1.1}
+g.n.sel rect{stroke-width:2.6}
+g.n.dim,path.dim{opacity:.15}
 path.e{fill:none}
-path.e.hi{stroke:var(--hot)!important;opacity:1;stroke-width:2.2}
-.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px}
-.card{background:var(--panel);border-radius:10px;padding:18px 20px}
-h2{font-size:22px;line-height:1.2;margin:0 0 10px}
-h3{font-size:16px;margin:16px 0 6px}
-.k{color:var(--mute);font-size:14px}
-dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:15px}
+path.e.hi{stroke:var(--hot)!important;opacity:1;stroke-width:2.1}
+.hint{font-size:13.5px;color:var(--mute);margin:8px 0 0}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-top:2px solid var(--ink);border-radius:3px;padding:18px 20px}
+h2{font:700 21px/1.28 var(--serif);margin:0 0 10px}
+h3{font:700 15.5px/1.3 var(--serif);margin:16px 0 6px}
+.k{color:var(--mute);font-size:13.5px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:14.5px}
 dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
-.acts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.acts button{font:inherit;font-size:15px;border:0;border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer;background:var(--deep);color:#fff}
-.acts button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
-ul.rel{list-style:none;padding:0;margin:6px 0;font-size:15px}
+.acts{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.acts button{font:inherit;font-size:14px;font-weight:500;border:1px solid var(--deep);border-radius:3px;padding:8px 13px;min-height:38px;cursor:pointer;background:var(--deep);color:#fcfbf8}
+.acts button.alt{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+ul.rel{list-style:none;padding:0;margin:6px 0;font-size:14.5px}
 ul.rel li{padding:5px 0;border-bottom:1px solid var(--line)}
 ul.rel button,.lk{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px}
-.tag{display:inline-block;font-size:13px;border-radius:10px;padding:0 8px;margin-left:6px;background:color-mix(in srgb,var(--edge) 22%,transparent);white-space:nowrap}
-.tag.review,.tag.edge{background:color-mix(in srgb,var(--hot) 18%,transparent)}
-.chain{font-size:15px;line-height:1.9}
+.tag{display:inline-block;font-size:12px;border-radius:2px;padding:0 6px;margin-left:6px;background:color-mix(in srgb,var(--edge) 18%,transparent);white-space:nowrap}
+.tag.review,.tag.edge{background:color-mix(in srgb,var(--hot) 16%,transparent);color:var(--hot)}
+.chain{font-size:14.5px;line-height:1.9}
 .chain .arr{color:var(--mute);margin:0 4px;white-space:nowrap}
-.grp{margin:10px 0}.grp b{font-size:15px}
+.grp{margin:10px 0}.grp b{font-size:14.5px}
 .bars{display:grid;gap:6px;margin:10px 0}
-.bar{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:15px}
+.bar{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14.5px}
 .bar button{font:inherit;text-align:left;background:none;border:0;color:var(--ink);cursor:pointer;padding:4px 0;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px}
-.bar .tr{height:16px;background:var(--panel);border-radius:3px}
-.bar .tr i{display:block;height:100%;background:var(--hot);border-radius:3px}
+.bar .tr{height:14px;background:color-mix(in srgb,var(--edge) 18%,transparent);border-radius:2px}
+.bar .tr i{display:block;height:100%;background:var(--hot);border-radius:2px}
 .bar .tr i.unc{background:repeating-linear-gradient(135deg,var(--hot) 0 6px,color-mix(in srgb,var(--hot) 45%,transparent) 6px 12px)}
-.bar span{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar span{text-align:right;font-family:var(--mono);font-size:13.5px;white-space:nowrap}
 .ds{display:flex;flex-wrap:wrap;gap:6px}
-.ds button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 10px;min-height:40px;cursor:pointer;text-align:left}
-.ds button[aria-pressed=true]{border-color:var(--deep);box-shadow:inset 0 0 0 2px var(--deep)}
-.fine{font-size:14px;color:var(--mute)}
+.ds button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:3px;padding:6px 10px;min-height:36px;cursor:pointer;text-align:left}
+.ds button[aria-pressed=true]{border-color:var(--deep);box-shadow:inset 0 0 0 1.5px var(--deep)}
+.fine{font-size:13.5px;color:var(--mute)}
 a{color:inherit}
 @media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.bar{grid-template-columns:minmax(0,1fr) 6em}.bar .tr{grid-column:1/-1;grid-row:2}#q,.tools select{flex:1 1 auto;min-width:0;width:auto}.tools label{flex:1 1 100%}}
@@ -87,6 +84,7 @@ a{color:inherit}
 </head>
 <body>
 <header class="band top"><div class="wrap">
+  <a class="backlink" href="../index.html">← 回茶水表地圖</a>
   <h1>大新竹自來水知識圖譜</h1>
   <p class="lead" id="lead">把「茶水表」用到的資料串成一張關係網：從集水區、河川、取水口、水庫、淨水場，一路連到鄉鎮和飲品。點任何一個節點，可以往下游看連鎖影響，或往上游追溯來源。</p>
   <div class="figs" id="figs"></div>

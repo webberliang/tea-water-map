@@ -1,4 +1,4 @@
-/* 茶水表｜新竹＋苗栗＋臺南＋高雄
+/* 茶水表｜全台 22 縣市（20 區）
    地圖：MapLibre GL JS 4.7.1＋內政部 20 m DEM 地形圖磚；所有圖層都是本站的 GeoJSON，不用外部底圖
    不需要字型伺服器：地名與設施名稱用 canvas 畫成圖示（symbol icon），所以不用 text-field */
 (() => {
@@ -11,13 +11,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const abs = p => new URL(p, location.href).href;
 const fmt1 = v => (v == null || isNaN(v) ? '—' : Number(v).toFixed(1));
 
-// 插畫風底圖的配色：sea、land、landFar 要和 scripts/basemap_compose.py 的 SEA、FLAT、EDGE_LAND 一樣，底圖邊緣才接得起來
-const PAL = { sea: '#dfe8eb', land: '#f8f8f7', landFar: '#f3f3f2', border: '#a9ada6', town: '#9da199', vill: '#d0d2ca', river: '#4fa6bb', riverArea: '#c9e0e2',
-  water: '#7cc6d6', silt: '#c98d48', clean: '#2fb2c6', rust: '#ac4931', ink: '#263c35', muted: '#626c60', green: '#36594b', paper: '#ffffff', support: '#6f7fd6' };
-const PLANT_COL = ['#2e8ea0', '#6a6fbf', '#8a6aa8', '#b0723a'];
-const PARK_COL = { sci: '#ee8a3c', ind: '#f2a25a', plan: '#f6c592' };   // 園區一律橘色系
-const PARK_BOX_COL = ['match', ['get', 't'], 0, '#d65d12', 1, '#e26c1c', 2, '#ec7f2c', '#c9510e'];   // 3D 打光會變淡，所以用深一點的橘
-const HOME_COL = '#f7de63', HOME_EDGE = '#c9a018';   // 選的地方：鵝黃
+// 水文圖誌編輯風配色：暖石膏紙底、深水墨藍河川、焦糖赭紅警示
+const PAL = { sea: '#e2e9ec', land: '#f4f2ec', landFar: '#eae7df', border: '#b5b0a4', town: '#b8b3a7', vill: '#d4d0c5', river: '#1e7594', riverArea: '#c4dde6',
+  water: '#3b8da8', silt: '#b88346', clean: '#1f7a96', rust: '#a63d2f', ink: '#1d1d1b', muted: '#6c6960', green: '#0f5c78', paper: '#fcfbf8', support: '#4b6785' };
+const PLANT_COL = ['#0f5c78', '#3c7b8c', '#5b7e68', '#875e2b'];
+const PARK_COL = { sci: '#c46835', ind: '#d48a5a', plan: '#e2b48d' };   // 園區：低飽和赭橘系
+const PARK_BOX_COL = ['match', ['get', 't'], 0, '#b55622', 1, '#c46835', 2, '#d47f4a', '#a84b1c'];
+const HOME_COL = '#e8c85e', HOME_EDGE = '#9e7914';   // 選的地方：溫潤編輯金黃
 const LIGHT = {
   '水情正常': { name: '藍燈・水情正常', color: '#3f6fb5', text: '正常供水。' },
   '水情稍緊': { name: '綠燈・水情提醒', color: '#3f8f4f', text: '加強水源調度、提醒節約用水，原則上不影響供水。' },
@@ -40,11 +40,13 @@ const FILES = {
   pen: 'geo/penalties.geojson', penD: 'data/penalties.json', stories: 'data/stories.json', narr: 'data/narration.json',
   kh: 'kh/kh_app.json', khTerrain: 'kh/terrain_meta.json',   // 高雄：scripts/build_kh_map.py、build_kh_chains.py、build_terrain.py 產生
   plain: 'data/plain.json',   // 結果頁的白話文字
-  tn: 'tn/tn_app.json', ml: 'ml/ml_app.json'   // 臺南、苗栗：scripts/build_region_tn_ml.py 產生
+  tn: 'tn/tn_app.json', ml: 'ml/ml_app.json',   // 臺南、苗栗：scripts/build_region_tn_ml.py 產生
+  tiles: 'tw/base/tiles.json', riv2: 'tw/rivers2.json',   // 有哪些圖磚；新 16 區的主要河川
+  kl: 'tw/r/kl.json', tp: 'tw/r/tp.json', nt: 'tw/r/nt.json', ty: 'tw/r/ty.json', tc: 'tw/r/tc.json', ch: 'tw/r/ch.json', nl: 'tw/r/nl.json', yl: 'tw/r/yl.json', cy: 'tw/r/cy.json', pt: 'tw/r/pt.json', il: 'tw/r/il.json', hl: 'tw/r/hl.json', tt: 'tw/r/tt.json', ph: 'tw/r/ph.json', km: 'tw/r/km.json', lc: 'tw/r/lc.json'
 };
 const D = {};
 const FC = (features = []) => ({ type: 'FeatureCollection', features });
-const PEN_COL = '#b0304a', PEN_COL2 = '#d9a0ab';   // 水污染裁罰：放流口在取水口上游／其他地方
+const PEN_COL = '#a63d2f', PEN_COL2 = '#cfa098';   // 水污染裁罰：焦糖赭紅（取水口上游／其他）
 
 /* ================= 啟動 ================= */
 async function boot() {
@@ -52,11 +54,12 @@ async function boot() {
     try { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); D[k] = await r.json(); }
     catch (e) { D[k] = null; console.warn('讀不到', u, e); }
   }));
-  mergeRegions();
+  if (D.riv2) (D.rivers ||= FC()).features.push(...D.riv2.map(([rg, name, a]) => ({ type: 'Feature', properties: { name, rank: 1, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
+  initTiles(); mergeRegions();
   mergeFlow();
   index();
   REGION = initRegion();
-  const labelText = D.nodes.features.map(f => f.properties.name).join('') + D.towns.features.map(f => f.properties.town).join('') + (D.fuliu?.features || []).map(f => f.properties.short || '').join('') + '頭前溪鳳山溪';
+  const labelText = D.nodes.features.map(f => f.properties.name).join('') + D.towns.features.map(f => f.properties.town).join('') + (D.fuliu?.features || []).map(f => f.properties.short || '').join('') + (D.subs?.features || []).map(f => f.properties.n).join('') + '頭前溪鳳山溪';
   try { await Promise.race([Promise.all([document.fonts.load('700 13px "Noto Serif TC"', labelText), document.fonts.load('500 12px "Noto Sans TC"', labelText)]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { /* 用後備字型 */ }
   makeMap();
   buildUI(); buildParks();
@@ -90,8 +93,9 @@ const VIEW ={ center: [121.07, 24.77], zoom: 9.75, pitch: lowEnd ? 0 : 52, beari
    其他地區的資料（kh/kh_app.json、tn/tn_app.json、ml/ml_app.json）和新竹同一種格式，載入後併進同一套圖層與面板；
    每個要素帶 rg（'kh'、'tn'、'ml'），新竹的沒有 rg */
 const REGIONS = { hc: { name: '新竹', counties: ['新竹市', '新竹縣'], view: VIEW, bounds: [[119.85, 23.95], [122.1, 25.45]] } };
-const TW_B = [[119.98, 21.9], [122.02, 25.32]], TW_LOCK = [[106, 6], [136, 36]];   // 全台視角（開站第一眼）與它的拖曳範圍
-const EXTRA = ['ml', 'tn', 'kh'];   // 標題列、縣市選單的順序（北到南）
+const TW_B = [[119.36, 21.88], [122.02, 25.34]], TW_LOCK = [[106, 6], [136, 36]];   // 全台視角（開站第一眼）與它的拖曳範圍
+const RG_ALL = ['kl', 'tp', 'nt', 'ty', 'hc', 'ml', 'tc', 'ch', 'nl', 'yl', 'cy', 'tn', 'kh', 'pt', 'il', 'hl', 'tt', 'ph', 'km', 'lc'];   // 縣市選單的順序：西半部由北到南、東部、離島
+const EXTRA = RG_ALL.filter(x => x !== 'hc');
 let REGION = 'hc';
 const rgOf = p => (p && p.rg) || 'hc';
 const countyRg = c => Object.keys(REGIONS).find(k => REGIONS[k].counties.includes(c)) || 'hc';
@@ -99,7 +103,7 @@ const RD = () => (REGION !== 'hc' ? D[REGION] : null);   // 目前地區的資�
 const hashRg = () => { const h = location.hash.slice(1); return EXTRA.includes(h) && REGIONS[h] ? h : null; };
 function mergeRegions() {
   for (const rg of EXTRA) {
-    const R = D[rg]; if (!R || !R.vill) { D[rg] = null; continue; }
+    const R = D[rg]; expandRg(R); addSubs(R); if (!R || !R.vill) { D[rg] = null; continue; }
     REGIONS[rg] = { name: R.name || rg, counties: R.counties || [], view: { ...R.view, pitch: lowEnd ? 0 : R.view.pitch }, bounds: R.bounds };
     for (const f of R.nodes?.features || []) { const p = f.properties; if (p.lon == null) [p.lon, p.lat] = f.geometry.coordinates; }
     for (const k of ['towns', 'vill', 'nodes', 'paths', 'riverA', 'basins', 'catch', 'resw', 'prot', 'dwz', 'support']) {
@@ -131,7 +135,7 @@ function setRegion(rg, fly) {
     // 12-23：全台一張地圖，不再把鏡頭鎖在某一區
     if (fly) { resetPad(); map.flyTo({ ...REGIONS[rg].view, duration: reduceMotion ? 0 : 1800, essential: true }); }
   }
-  buildParks();
+  buildParks(); if (!OVER() || SEL || fly) loadDetail(rg);
   if (changed) { MIX_I = -1; applyToggles(); if (!SEL) renderCards(); buildFacList(); }
   syncBadges(); syncDemoBtn();
 }
@@ -151,6 +155,7 @@ function switchRegion(rg) {
   sc.value = cs.length === 1 && TOWN[cs[0]] ? cs[0] : ''; fillTowns();
 }
 function clearSel() {
+  setTimeout(paintSubs, 0);
   pkClose();
   jtStop(); stopTour(); clearRipple(); hush(); captionOff(); hideAuto();
   if (SEL && PVIEW !== 'start') LAST = { name: selName(SEL), go: reSel(SEL) };
@@ -168,20 +173,20 @@ const ALERT_F = () => (REGION !== 'hc' ? ['==', ['get', 'rg'], REGION] : ['all',
    所以用自訂協定 twdem:// 依圖磚位置去對的資料夾拿；兩區都有的圖磚取較高的高程合併，都沒有的回傳 0 公尺的平面 */
 function demSource() {   // 全台一份（內政部 2026 年 20 公尺 DTM 重新取樣），四區起伏一致
   const m = D.tb?.dem || { minzoom: 6, maxzoom: 10, tileSize: 512 };
-  return { type: 'raster-dem', tiles: [abs('tw/dem/') + '{z}/{x}/{y}.png?v=' + (D.tb?.version || 1)], tileSize: m.tileSize, encoding: 'terrarium', minzoom: m.minzoom, maxzoom: m.maxzoom, bounds: D.tb?.land };
+  return { type: 'raster-dem', tiles: ['twt://d/{z}/{x}/{y}'], tileSize: m.tileSize, encoding: 'terrarium', minzoom: m.minzoom, maxzoom: m.maxzoom, bounds: D.tb?.land };
 }
 function makeMap() {
-  const dem = demSource(), TB = D.tb, bs = (b, z0, z1) => ({ type: 'raster', tiles: [abs('tw/base/') + '{z}/{x}/{y}.jpg?v=' + TB.version], tileSize: TB.tileSize, bounds: b, minzoom: z0, maxzoom: z1 });
+  const dem = demSource(), TB = D.tb, bs = (b, z0, z1) => ({ type: 'raster', tiles: ['twt://b/{z}/{x}/{y}'], tileSize: TB.tileSize, bounds: b, minzoom: z0, maxzoom: z1 });
   const townPts = FC(D.towns.features.map(f => ({ type: 'Feature', properties: { code: f.properties.code, town: f.properties.town }, geometry: { type: 'Point', coordinates: [f.properties.lon, f.properties.lat] } })));
   const style = {
     version: 8,
     light: { anchor: 'viewport', color: '#ffffff', intensity: .3, position: [1.2, 210, 35] },   // 園區方塊的打光調弱，橘色才不會被洗白
     sources: {
       dem, demhs: { ...dem },
-      ...(TB ? { basemap: bs(TB.land, 6, 9), basemapN: bs(TB.n, 10, 11), basemapS: bs(TB.s, 10, 11) } : {}),
-      fac: { type: 'geojson', data: D.facAll || FC() },
+      ...(TB ? { basemap: bs(TB.land, 6, 9), basemapD: bs(TB.land, 10, 11) } : {}),
+      fac: { type: 'geojson', data: D.facAll || FC() }, subs: { type: 'geojson', data: D.subs || FC() },
       counties: { type: 'geojson', data: D.counties }, towns: { type: 'geojson', data: D.towns }, townpts: { type: 'geojson', data: townPts },
-      vill: { type: 'geojson', data: D.vill }, rivers: { type: 'geojson', data: D.rivers }, riverA: { type: 'geojson', data: D.riverA },
+      vill: { type: 'geojson', data: villFC() }, rivers: { type: 'geojson', data: D.rivers }, riverA: { type: 'geojson', data: D.riverA },
       basins: { type: 'geojson', data: D.basins }, catch: { type: 'geojson', data: D.catch }, icatch: { type: 'geojson', data: D.icatch || FC() }, resw: { type: 'geojson', data: D.resw },
       prot: { type: 'geojson', data: D.prot }, dwz: { type: 'geojson', data: D.dwz || FC() }, canal: { type: 'geojson', data: D.canal || FC() }, parks: { type: 'geojson', data: D.parks }, parkbox: { type: 'geojson', data: parkBoxes() }, nodes: { type: 'geojson', data: D.nodes },
       support: { type: 'geojson', data: D.support }, pout: { type: 'geojson', data: D.pout || FC() }, suplbl: { type: 'geojson', data: supLabels() }, sgw: { type: 'geojson', data: D.sgw }, wq: { type: 'geojson', data: D.wq }, drinks: { type: 'geojson', data: D.drinks || FC() },
@@ -196,21 +201,21 @@ function makeMap() {
       { id: 'bg', type: 'background', paint: { 'background-color': PAL.sea } },
       { id: 'land-far', type: 'fill', source: 'counties', filter: ['!', ['get', 'hc']], paint: { 'fill-color': PAL.landFar } },
       { id: 'land-hc', type: 'fill', source: 'counties', filter: ['get', 'hc'], paint: { 'fill-color': PAL.land } },
-      // 底圖：土地覆蓋依國土利用現況調查（scripts/fetch_landuse.py）、Blender 算明暗（scripts/basemap_*.py）；沒有底圖檔時退回 MapLibre 的 hillshade。OSM 街區（urban）12-05 起不畫：和官方建地對不起來
-      ...(TB ? [['basemap', 'basemap', 0], ['basemap-n', 'basemapN', 10.9], ['basemap-s', 'basemapS', 10.9]].map(([id, source, mz]) => ({ id, type: 'raster', source, minzoom: mz, paint: { 'raster-fade-duration': 0, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7.7, 0, 8.4, 1] } })) : []),
-      { id: 'hillshade', type: 'hillshade', source: 'demhs', layout: { visibility: TB ? 'none' : 'visible' }, paint: { 'hillshade-shadow-color': '#7a6f8f', 'hillshade-highlight-color': '#fffaf0', 'hillshade-accent-color': '#a59a84', 'hillshade-exaggeration': .38, 'hillshade-illumination-direction': 300 } },
-      { id: 'far-veil', type: 'fill', source: 'counties', filter: ['!', ['get', 'hc']], paint: { 'fill-color': PAL.landFar, 'fill-opacity': .55 } },
-      // 12-23：全台視角四區各一種淡色，放大到看得到設施時就淡掉
-      { id: 'rg-fill', type: 'fill', source: 'counties', filter: ['get', 'hc'], paint: { 'fill-color': ['match', ['get', 'name'], ...Object.keys(RG_COL).filter(k => REGIONS[k]).flatMap(k => [REGIONS[k].counties, RG_COL[k][0]]), PAL.land], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, .9, 8.6, .4, 9.6, 0] } },
-      { id: 'rg-line', type: 'line', source: 'counties', filter: ['get', 'hc'], maxzoom: 9.2, paint: { 'line-color': ['match', ['get', 'name'], ...Object.keys(RG_COL).filter(k => REGIONS[k]).flatMap(k => [REGIONS[k].counties, RG_COL[k][1]]), PAL.border], 'line-width': 1.6, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, .75, 9.2, 0] } },
-      // 街區（OSM 住宅／商業／工業用地）與道路：向量畫，放大不糊；資料在地圖載入後才讀（loadBaseVectors）
-      { id: 'urban-fill', type: 'fill', source: 'urban', layout: { visibility: 'none' }, paint: { 'fill-color': ['case', ['==', ['get', 'ind'], 1], '#efefef', '#ffffff'], 'fill-opacity': .92 } },
-      { id: 'urban-line', type: 'line', source: 'urban', minzoom: 9.5, layout: { visibility: 'none' }, paint: { 'line-color': '#bfc2bf', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, .35, 14, 1.1] } },
+      // 底圖降噪：將土地覆蓋圖磚大幅去飽和與柔化，退到印刷級地形背景，讓水系成為主角
+      ...(TB ? [['basemap', 'basemap', 0], ['basemap-d', 'basemapD', 10.9]].map(([id, source, mz]) => ({ id, type: 'raster', source, minzoom: mz, paint: { 'raster-fade-duration': 0, 'raster-saturation': -0.72, 'raster-contrast': -0.24, 'raster-brightness-min': 0.24, 'raster-brightness-max': 0.98, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, 0, 8.5, .78] } })) : []),
+      { id: 'hillshade', type: 'hillshade', source: 'demhs', layout: { visibility: 'visible' }, paint: { 'hillshade-shadow-color': '#8a9196', 'hillshade-highlight-color': '#fdfcf8', 'hillshade-accent-color': '#b4afa2', 'hillshade-exaggeration': .28, 'hillshade-illumination-direction': 305 } },
+      { id: 'far-veil', type: 'fill', source: 'counties', filter: ['!', ['get', 'hc']], paint: { 'fill-color': PAL.landFar, 'fill-opacity': .45 } },
+      // 全台視角：統一暖霧紙地形底色＋細石膏灰縣市線，取代彩色拼布
+      { id: 'rg-fill', type: 'fill', source: 'counties', filter: ['get', 'hc'], paint: { 'fill-color': '#f5f3ec', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 7.5, .52, 8.5, .18, 9.4, 0] } },
+      { id: 'rg-line', type: 'line', source: 'counties', filter: ['get', 'hc'], maxzoom: 9.4, paint: { 'line-color': '#a8a396', 'line-width': 0.95, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7.6, .8, 9.2, 0] } },
+      // 街區（OSM 住宅／商業／工業用地）與道路：低對比暖灰退至背景
+      { id: 'urban-fill', type: 'fill', source: 'urban', layout: { visibility: 'none' }, paint: { 'fill-color': ['case', ['==', ['get', 'ind'], 1], '#eae7df', '#f6f4ee'], 'fill-opacity': .85 } },
+      { id: 'urban-line', type: 'line', source: 'urban', minzoom: 9.5, layout: { visibility: 'none' }, paint: { 'line-color': '#cfcbc0', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, .35, 14, .9] } },
       { id: 'roads-case', type: 'line', source: 'roads', minzoom: OVER_Z, filter: ROAD_F, layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#bdc0bc', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, ['match', ['get', 'r'], 1, 2.2, 2, 1.6, 1.1], 15, ['match', ['get', 'r'], 1, 11, 2, 8, 3, 6, 4.5]] } },
+        paint: { 'line-color': '#dad6cb', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, ['match', ['get', 'r'], 1, 1.8, 2, 1.3, .9], 15, ['match', ['get', 'r'], 1, 9, 2, 6.5, 3, 4.8, 3.6]], 'line-opacity': .75 } },
       { id: 'roads-line', type: 'line', source: 'roads', minzoom: OVER_Z, filter: ROAD_F, layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, ['match', ['get', 'r'], 1, 1.2, 2, .8, .5], 15, ['match', ['get', 'r'], 1, 8.5, 2, 6, 3, 4.4, 3.2]] } },
-      { id: 'county-line', type: 'line', source: 'counties', paint: { 'line-color': PAL.border, 'line-width': 1.1 } },
+        paint: { 'line-color': '#faf8f3', 'line-width': ['interpolate', ['exponential', 1.6], ['zoom'], 9, ['match', ['get', 'r'], 1, 1.0, 2, .7, .45], 15, ['match', ['get', 'r'], 1, 7, 2, 5, 3, 3.6, 2.6]], 'line-opacity': .82 } },
+      { id: 'county-line', type: 'line', source: 'counties', paint: { 'line-color': PAL.border, 'line-width': 0.95 } },
       { id: 'prot-fill', type: 'fill', source: 'prot', layout: { visibility: 'none' }, paint: { 'fill-pattern': 'pat-prot', 'fill-opacity': .7 } },
       { id: 'prot-line', type: 'line', source: 'prot', layout: { visibility: 'none' }, paint: { 'line-color': '#4f9e95', 'line-width': 1, 'line-dasharray': [3, 2] } },
       // 環境部 飲用水水源水質保護區／取水口一定距離（飲用水管理條例）：取水口旁的小範圍，管制比水利署保護區嚴
@@ -232,7 +237,7 @@ function makeMap() {
       // 你選的村里或鄉鎮：白底襯邊＋深色外框，選了就出現，不等供水漫開
       { id: 'home-case', type: 'line', source: 'homering', layout: { 'line-join': 'round' }, paint: { 'line-color': '#fffcf3', 'line-width': 5.5, 'line-opacity': .9 } },
       { id: 'home-line', type: 'line', source: 'homering', layout: { 'line-join': 'round' }, paint: { 'line-color': HOME_EDGE, 'line-width': 2.6 } },
-      { id: 'town-line', type: 'line', source: 'towns', minzoom: OVER_Z, paint: { 'line-color': PAL.town, 'line-width': 1, 'line-dasharray': [4, 2] } },
+      { id: 'town-line', type: 'line', source: 'towns', minzoom: OVER_Z, paint: { 'line-color': PAL.town, 'line-width': 0.8, 'line-dasharray': [3, 3], 'line-opacity': .68 } },
       { id: 'parks-sci', type: 'fill', source: 'parks', minzoom: OVER_Z, filter: ['all', ['!', ['get', 'planned']], ['in', '科學', ['get', 'kind']]], paint: { 'fill-color': PARK_COL.sci, 'fill-opacity': .42 } },
       { id: 'parks-ind', type: 'fill', source: 'parks', minzoom: OVER_Z, filter: ['all', ['!', ['get', 'planned']], ['!', ['in', '科學', ['get', 'kind']]]], paint: { 'fill-color': PARK_COL.ind, 'fill-opacity': .42 } },
       { id: 'parks-plan', type: 'fill', source: 'parks', minzoom: OVER_Z, filter: ['get', 'planned'], paint: { 'fill-color': PARK_COL.plan, 'fill-opacity': .3 } },
@@ -242,9 +247,9 @@ function makeMap() {
       { id: 'parks-3d-sci', type: 'fill-extrusion', source: 'parkbox', minzoom: OVER_Z, filter: ['all', ['!', ['get', 'planned']], ['in', '科學', ['get', 'kind']]], paint: { 'fill-extrusion-color': PARK_BOX_COL, 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': .95, 'fill-extrusion-vertical-gradient': true } },
       { id: 'parks-3d-ind', type: 'fill-extrusion', source: 'parkbox', minzoom: OVER_Z, filter: ['all', ['!', ['get', 'planned']], ['!', ['in', '科學', ['get', 'kind']]]], paint: { 'fill-extrusion-color': PARK_BOX_COL, 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': .95, 'fill-extrusion-vertical-gradient': true } },
       { id: 'parks-3d-plan', type: 'fill-extrusion', source: 'parkbox', minzoom: OVER_Z, filter: ['get', 'planned'], paint: { 'fill-extrusion-color': '#ee9a52', 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-opacity': .55 } },
-      // 樹：只示意哪裡是山；圖示站著面向鏡頭（3D 傾斜時是立起來的），每棵有 z＝從第幾級縮放開始出現，螢幕上的密度大致固定
+      // 卡通樹圖層關閉：保留純粹水文地形暈渲與水系主角感
       { id: 'trees', type: 'symbol', source: 'trees', filter: ['>=', ['zoom'], ['get', 'z']],
-        layout: { 'icon-image': ['concat', 'tree-', ['to-string', ['get', 'k']]], 'icon-anchor': 'bottom', 'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport',
+        layout: { visibility: 'none', 'icon-image': ['concat', 'tree-', ['to-string', ['get', 'k']]], 'icon-anchor': 'bottom', 'icon-pitch-alignment': 'viewport', 'icon-rotation-alignment': 'viewport',
           'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-z-order': 'viewport-y',
           'icon-size': ['interpolate', ['linear'], ['zoom'], 8, ['*', ['get', 's'], .5], 11, ['*', ['get', 's'], .75], 14, ['*', ['get', 's'], 1.05], 16, ['*', ['get', 's'], 1.3]] } },
       // 農田水利署灌排渠道（45224）：幹線粗、支線細、分線與小給排最細；點了整條系統加亮
@@ -252,18 +257,18 @@ function makeMap() {
       { id: 'canal-line', type: 'line', source: 'canal', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
         paint: { 'line-color': CANAL_COL, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'lvl'], 1, 1.3, 2, .6, .35], 13, ['match', ['get', 'lvl'], 1, 3.2, 2, 1.8, 1]], 'line-opacity': ['match', ['get', 'lvl'], 1, .8, 2, .5, .32] } },
       { id: 'rivers-glow', type: 'line', source: 'rivers', filter: ['<=', ['get', 'rank'], 2], layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'rank'], 1, 5, 2.6], 13, ['match', ['get', 'rank'], 1, 11, 6]], 'line-blur': ['interpolate', ['linear'], ['zoom'], 9, 1, 13, 2], 'line-opacity': .8 } },
+        paint: { 'line-color': '#faf9f5', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'rank'], 1, 4.5, 2.2], 13, ['match', ['get', 'rank'], 1, 9.5, 5]], 'line-blur': ['interpolate', ['linear'], ['zoom'], 9, .8, 13, 1.6], 'line-opacity': .72 } },
       { id: 'rivers', type: 'line', source: 'rivers', layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': PAL.river, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['get', 'rank'], 1, 1.8, 2, .8, .4], 13, ['match', ['get', 'rank'], 1, 4, 2, 2, 1]], 'line-opacity': ['match', ['get', 'rank'], 3, .55, .95] } },
-      { id: 'resw', type: 'fill', source: 'resw', paint: { 'fill-color': PAL.water, 'fill-outline-color': '#5b9aa1' } },
-      { id: 'pout-fill', type: 'fill', source: 'pout', minzoom: 12, paint: { 'fill-color': '#e6f0ee', 'fill-opacity': .8 } },
-      { id: 'pout-line', type: 'line', source: 'pout', minzoom: 12, paint: { 'line-color': '#2e6f78', 'line-width': 1.6 } },
-      { id: 'pkf-case', type: 'line', source: 'pkf', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .9] } },
-      { id: 'pkf-line', type: 'line', source: 'pkf', filter: ['!=', ['get', 'k'], 'plan'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['case', ['==', ['get', 'on'], 1], 5.4, 3.4], 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .95] } },
-      { id: 'pkf-plan', type: 'line', source: 'pkf', filter: ['==', ['get', 'k'], 'plan'], paint: { 'line-color': ['get', 'c'], 'line-width': 3, 'line-dasharray': [1.6, 1.4], 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .9] } },
-      { id: 'hl-glow', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#ffffff', 'line-width': 11, 'line-blur': 5, 'line-opacity': ['match', ['get', 'dim'], 2, .2, 1, .5, .85] } },
-      { id: 'hl-line', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#2f8ea0', 'line-width': ['case', ['==', ['get', 'on'], 1], 5.5, 3.2], 'line-opacity': ['match', ['get', 'dim'], 2, .22, 1, .5, 1] } },
-      { id: 'hl-pipe', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#4a6f8f', 'line-width': ['case', ['==', ['get', 'on'], 1], 4.2, 2.4], 'line-dasharray': [2, 1.5], 'line-opacity': ['match', ['get', 'dim'], 2, .22, 1, .5, 1] } },
+        paint: { 'line-color': ['match', ['get', 'rank'], 1, '#1a6d8a', 2, '#3d8da8', '#7cb2c4'], 'line-width': ['interpolate', ['linear'], ['zoom'], 7, ['match', ['get', 'rank'], 1, 1.4, 0], 9, ['match', ['get', 'rank'], 1, 2.1, 2, .9, .45], 13, ['match', ['get', 'rank'], 1, 4.2, 2, 2.1, 1]], 'line-opacity': ['match', ['get', 'rank'], 3, .48, .95] } },
+      { id: 'resw', type: 'fill', source: 'resw', paint: { 'fill-color': PAL.water, 'fill-outline-color': '#1a6d8a' } },
+      { id: 'pout-fill', type: 'fill', source: 'pout', minzoom: 12, paint: { 'fill-color': '#dde9ec', 'fill-opacity': .78 } },
+      { id: 'pout-line', type: 'line', source: 'pout', minzoom: 12, paint: { 'line-color': '#0f5c78', 'line-width': 1.4 } },
+      { id: 'pkf-case', type: 'line', source: 'pkf', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fcfbf8', 'line-width': 6.5, 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .9] } },
+      { id: 'pkf-line', type: 'line', source: 'pkf', filter: ['!=', ['get', 'k'], 'plan'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': ['case', ['==', ['get', 'on'], 1], 5, 3.2], 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .95] } },
+      { id: 'pkf-plan', type: 'line', source: 'pkf', filter: ['==', ['get', 'k'], 'plan'], paint: { 'line-color': ['get', 'c'], 'line-width': 2.8, 'line-dasharray': [1.6, 1.4], 'line-opacity': ['case', ['==', ['get', 'dim'], 1], .25, .9] } },
+      { id: 'hl-glow', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#fcfbf8', 'line-width': 10, 'line-blur': 4, 'line-opacity': ['match', ['get', 'dim'], 2, .2, 1, .5, .88] } },
+      { id: 'hl-line', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#0f5c78', 'line-width': ['case', ['==', ['get', 'on'], 1], 5.2, 3.2], 'line-opacity': ['match', ['get', 'dim'], 2, .22, 1, .5, 1] } },
+      { id: 'hl-pipe', type: 'line', source: 'hl', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: NONE, paint: { 'line-color': '#355c73', 'line-width': ['case', ['==', ['get', 'on'], 1], 4.0, 2.4], 'line-dasharray': [2, 1.5], 'line-opacity': ['match', ['get', 'dim'], 2, .22, 1, .5, 1] } },
       { id: 'support-line', type: 'line', source: 'support', minzoom: OVER_Z, filter: ['==', ['get', 'status'], 'support'], layout: { 'line-cap': 'round' }, paint: { 'line-color': PAL.support, 'line-width': 2.4, 'line-opacity': .75, 'line-dasharray': [3, 2] } },
       { id: 'support-building', type: 'line', source: 'support', minzoom: OVER_Z, filter: ['==', ['get', 'status'], 'building'], paint: { 'line-color': PAL.rust, 'line-width': 2.2, 'line-opacity': .85, 'line-dasharray': [1.2, 1.6] } },
       { id: 'fl-hist-hl', type: 'line', source: 'fuliu', filter: NONE, layout: { 'line-cap': 'round' }, paint: { 'line-color': '#d9b77a', 'line-width': 8, 'line-blur': 5, 'line-opacity': .75 } },
@@ -287,28 +292,34 @@ function makeMap() {
           'circle-color': ['case', ['==', ['get', 'up'], 1], PEN_COL, PEN_COL2], 'circle-stroke-color': '#fffcf3', 'circle-stroke-width': 1.4, 'circle-opacity': .92 } },
       // 高雄、臺南、苗栗的飲料工廠（經濟部工廠登記；點在村里中心附近）
       { id: 'fac', type: 'circle', source: 'fac', layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.6, 13, 7], 'circle-color': DRINK_COL, 'circle-stroke-color': '#fffcf3', 'circle-stroke-width': 1.4, 'circle-opacity': .92 } },
-      { id: 'pulse', type: 'circle', source: 'pulse', paint: { 'circle-radius': 14, 'circle-color': '#86c6cc', 'circle-opacity': .35, 'circle-stroke-color': '#2e8ea0', 'circle-stroke-width': 1.5 } },
-      { id: 'nodes-main', type: 'symbol', source: 'nodes', filter: ['!', ['in', ['get', 'kind'], ['literal', ['desal', 'desal_tank']]]],
-        layout: { 'icon-image': ['case', ['==', ['get', 'kind'], 'reservoir'], ['concat', 'ic-res-', ['get', 'st_no']], ['concat', 'ic-', ['get', 'kind']]], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .8, 12, 1.05] } },
-      { id: 'nodes-desal', type: 'symbol', source: 'nodes', filter: ['in', ['get', 'kind'], ['literal', ['desal', 'desal_tank']]], layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': true } },
-      { id: 'hpulse', type: 'circle', source: 'hpulse', paint: { 'circle-radius': 14, 'circle-color': '#e3cfa8', 'circle-opacity': .45, 'circle-stroke-color': HIST_COL, 'circle-stroke-width': 1.5 } },
-      { id: 'fl-pts-hist', type: 'symbol', source: 'fuliu', filter: FL_PT('hist'), layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .7, 13, 1] } },
-      { id: 'fl-pts-fuliu', type: 'symbol', source: 'fuliu', filter: FL_PT('fuliu'), layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .8, 12, 1.05] } },
-      { id: 'town-lbl', type: 'symbol', source: 'townpts', minzoom: 9.3, layout: { 'icon-image': ['concat', 'town-', ['get', 'code']], 'icon-allow-overlap': false, 'icon-padding': 2 } },
-      { id: 'node-lbl', type: 'symbol', source: 'nodes', minzoom: 9.6, filter: MAIN_LBL,
-        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 13], 'icon-allow-overlap': false, 'icon-padding': 1 } },
-      { id: 'node-lbl2', type: 'symbol', source: 'nodes', minzoom: 11, filter: ['!', MAIN_LBL],
-        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 13], 'icon-allow-overlap': false, 'icon-padding': 1 } },
-      { id: 'drinks', type: 'symbol', source: 'drinks', layout: { 'icon-image': ['concat', 'ic-drink-', ['get', 'kind']], 'icon-allow-overlap': true, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .78, 12, 1] } },
-      { id: 'drinks-lbl', type: 'symbol', source: 'drinks', minzoom: 10.6, layout: { 'icon-image': ['concat', 'dl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 12], 'icon-allow-overlap': false, 'icon-padding': 1 } },
-      { id: 'fl-lbl-hist', type: 'symbol', source: 'fuliu', minzoom: 11.6, filter: FL_PT('hist'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 12], 'icon-allow-overlap': false, 'icon-padding': 1 } },
-      { id: 'fl-lbl-fuliu', type: 'symbol', source: 'fuliu', minzoom: 10.6, filter: FL_PT('fuliu'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 13], 'icon-allow-overlap': false, 'icon-padding': 1 } },
-      { id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 8, .7, 16, 180], 'circle-color': '#ac4931', 'circle-opacity': .18, 'circle-blur': .6, 'circle-stroke-color': '#ac4931', 'circle-stroke-width': 1, 'circle-stroke-opacity': .5 } }
+      { id: 'pulse', type: 'circle', source: 'pulse', paint: { 'circle-radius': 13, 'circle-color': '#4fa3bf', 'circle-opacity': .28, 'circle-stroke-color': '#0f5c78', 'circle-stroke-width': 1.4 } },
+      { id: 'subs', type: 'circle', source: 'subs', minzoom: 9.2, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 11, 2.6, 14, 4.6], 'circle-color': ['match', ['get', 'k'], 'well', '#468da6', '#0f5c78'], 'circle-stroke-color': '#fcfbf8', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, .7, 13, 1.3], 'circle-opacity': .78 } },
+      { id: 'subs-on', type: 'circle', source: 'subs', filter: ['==', ['get', 'pid'], ''], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.2, 12, 5.2, 14, 7], 'circle-color': ['match', ['get', 'k'], 'well', '#237996', '#0f5c78'], 'circle-stroke-color': '#fcfbf8', 'circle-stroke-width': 1.8 } },
+      { id: 'nodes-main', type: 'symbol', source: 'nodes', filter: ['all', ['!', ['has', 'dup']], ['!', ['in', ['get', 'kind'], ['literal', ['desal', 'desal_tank']]]]],
+        layout: { 'icon-image': ['case', ['==', ['get', 'kind'], 'reservoir'], ['concat', 'ic-res-', ['get', 'st_no']], ['concat', 'ic-', ['get', 'kind']]], 'icon-allow-overlap': false, 'icon-padding': 3,
+          'symbol-sort-key': ['match', ['get', 'kind'], 'reservoir', 1, 'weir', 2, 'plant', ['case', ['==', ['get', 'main'], true], 3, 5], 'intake', 4, 6],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .78, 12, .96] } },
+      { id: 'nodes-desal', type: 'symbol', source: 'nodes', filter: ['in', ['get', 'kind'], ['literal', ['desal', 'desal_tank']]], layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': false, 'icon-padding': 2 } },
+      { id: 'hpulse', type: 'circle', source: 'hpulse', paint: { 'circle-radius': 13, 'circle-color': '#dcc79f', 'circle-opacity': .4, 'circle-stroke-color': HIST_COL, 'circle-stroke-width': 1.4 } },
+      { id: 'fl-pts-hist', type: 'symbol', source: 'fuliu', filter: FL_PT('hist'), layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': false, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .7, 13, .95] } },
+      { id: 'fl-pts-fuliu', type: 'symbol', source: 'fuliu', filter: FL_PT('fuliu'), layout: { 'icon-image': ['concat', 'ic-', ['get', 'kind']], 'icon-allow-overlap': false, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .78, 12, .96] } },
+      { id: 'town-lbl', type: 'symbol', source: 'townpts', minzoom: 9.4, layout: { 'icon-image': ['concat', 'town-', ['get', 'code']], 'icon-allow-overlap': false, 'icon-padding': 4 } },
+      { id: 'node-lbl', type: 'symbol', source: 'nodes', minzoom: 9.5, filter: MAIN_LBL,
+        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 3,
+          'symbol-sort-key': ['match', ['get', 'kind'], 'reservoir', 1, 'weir', 2, 3] } },
+      { id: 'node-lbl2', type: 'symbol', source: 'nodes', minzoom: 11.2, filter: ['all', ['!', ['has', 'dup']], ['!', MAIN_LBL]],
+        layout: { 'icon-image': ['concat', 'lbl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 3 } },
+      { id: 'subs-lbl', type: 'symbol', source: 'subs', minzoom: 10.4, filter: ['==', ['get', 'pid'], ''], layout: { 'icon-image': ['concat', 'sb-', ['to-string', ['get', 'id']]], 'icon-anchor': 'top', 'icon-offset': [0, 8], 'icon-allow-overlap': false, 'icon-padding': 2 } },
+      { id: 'drinks', type: 'symbol', source: 'drinks', layout: { 'icon-image': ['concat', 'ic-drink-', ['get', 'kind']], 'icon-allow-overlap': false, 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, .76, 12, .95] } },
+      { id: 'drinks-lbl', type: 'symbol', source: 'drinks', minzoom: 10.6, layout: { 'icon-image': ['concat', 'dl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 2 } },
+      { id: 'fl-lbl-hist', type: 'symbol', source: 'fuliu', minzoom: 11.6, filter: FL_PT('hist'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 2 } },
+      { id: 'fl-lbl-fuliu', type: 'symbol', source: 'fuliu', minzoom: 10.6, filter: FL_PT('fuliu'), layout: { 'icon-image': ['concat', 'fl-', ['get', 'id']], 'icon-anchor': 'top', 'icon-offset': [0, 10], 'icon-allow-overlap': false, 'icon-padding': 2 } },
+      { id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 8, .7, 16, 180], 'circle-color': '#a63d2f', 'circle-opacity': .16, 'circle-blur': .5, 'circle-stroke-color': '#a63d2f', 'circle-stroke-width': 1, 'circle-stroke-opacity': .5 } }
     ]
   };
   if (!lowEnd) style.terrain = { source: 'dem', exaggeration: 1.35 };
-  // 天空與霧：地圖傾斜時，遠方淡淡融進灰白的地平線，天空是很淡的灰藍
-  style.sky = { 'sky-color': '#e3edf1', 'horizon-color': '#f5f7f8', 'fog-color': '#f2f4f5', 'sky-horizon-blend': .55, 'horizon-fog-blend': .6, 'fog-ground-blend': .35, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 8, 1, 12, .6] };
+  // 天空與霧：暖石膏紙質地平線
+  style.sky = { 'sky-color': '#e2e9ec', 'horizon-color': '#f5f3ec', 'fog-color': '#f2f0e9', 'sky-horizon-blend': .55, 'horizon-fog-blend': .6, 'fog-ground-blend': .35, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 8, 1, 12, .6] };
   const allTw = !location.hash;   // 沒有指定地區或村里：先看全台，四區的位置一次看得到
   map = window.__map = new maplibregl.Map({ container: 'map', style, ...REGIONS[REGION].view, ...(allTw ? { pitch: 0, bearing: 0 } : {}), maxPitch: 70, maxBounds: TW_LOCK, attributionControl: false, dragRotate: true, cooperativeGestures: false });
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '地形：內政部地政司 2026 年 20 公尺數值地形（部分 Copernicus DEM）｜地面：© ESA WorldCover 2021（CC BY 4.0）｜河川、道路：© OpenStreetMap 貢獻者（ODbL）｜其他：內政部、水利署、環境部' }), 'bottom-right');
@@ -324,13 +335,7 @@ function makeMap() {
 }
 
 // 街區、道路、樹：檔案比較大，等地圖畫出來再讀，不拖慢第一個畫面
-async function loadBaseVectors() {
-  const get = async u => { try { const r = await fetch(u); return r.ok ? r.json() : null; } catch (e) { return null; } };
-  const [trees, st] = await Promise.all([get('tw/trees.json'), get('tw/streams.geojson'), ...['hc', 'ml', 'tn', 'kh'].map(loadRoads)]);
-  if (st) map.getSource('rivers').setData(FC([...D.rivers.features, ...st.features]));
-  netOf('n'); netOf('s');   // 先把路網接好，選地方時就不用等
-  if (trees) map.getSource('trees').setData(FC(trees.d.map(([x, y, k, z, s]) => ({ type: 'Feature', properties: { k, z: z / 10, s: s / 100 }, geometry: { type: 'Point', coordinates: [x / 1e5, y / 1e5] } }))));
-}
+function loadBaseVectors() { if (!OVER() || SEL) loadDetail(REGION); }
 // 樹的圖示：0–2 針葉（細長柏樹形），3–5 闊葉（幾團圓冠＋短樹幹），兩色平塗、腳下一片淡影
 const TREE_COL = ['#2f4a35', '#3b5b3f', '#4a6a4b', '#5b7a43', '#7b8c4a', '#a3964f'];
 function drawTree(g, k) {
@@ -364,51 +369,66 @@ const lineOf = c => mixHex(c, '#51465a', .53);
 function mixHex(a, b, t) { const p = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v * (1 - t) + B[i] * t).toString(16).padStart(2, '0')).join(''); }
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function label(id, text, opt = {}) {
-  const font = opt.font || '700 13px "Noto Serif TC", Georgia, serif';
+  const font = opt.font || '600 12px "Noto Sans TC", sans-serif';
   const m = document.createElement('canvas').getContext('2d'); m.font = font; const tw = Math.ceil(m.measureText(text).width);
-  const w = tw + (opt.pill === false ? 6 : 16), h = opt.pill === false ? 18 : 22;
+  const pill = opt.pill === true;
+  const w = tw + (pill ? 14 : 8), h = pill ? 20 : 18;
   addImg(id, w, h, g => {
     g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (opt.pill !== false) { rr(g, .5, .5, w - 1, h - 1, 11); g.fillStyle = opt.bg || 'rgba(255,255,255,.95)'; g.fill(); g.strokeStyle = opt.stroke || 'rgba(0,0,0,.12)'; g.lineWidth = 1; g.stroke(); }
-    else { g.lineWidth = 3.2; g.strokeStyle = 'rgba(245,240,228,.92)'; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2 + .5); }
-    g.fillStyle = opt.color || '#263c35'; g.fillText(text, w / 2, h / 2 + .5);
+    if (pill) { rr(g, .5, .5, w - 1, h - 1, 3); g.fillStyle = opt.bg || 'rgba(252,251,248,.94)'; g.fill(); g.strokeStyle = opt.stroke || 'rgba(29,29,27,.16)'; g.lineWidth = .9; g.stroke(); }
+    else { g.lineWidth = opt.halo || 3.4; g.strokeStyle = opt.haloCol || 'rgba(248,246,240,.94)'; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2 + .5); }
+    g.fillStyle = opt.color || '#1d1d1b'; g.fillText(text, w / 2, h / 2 + .5);
   });
 }
-const RES_ICON = g => { g.beginPath(); g.arc(14, 14, 11, 0, 7); g.fillStyle = '#86c6cc'; g.fill(); g.lineWidth = 1.4; g.strokeStyle = '#2f6f78'; g.stroke(); g.strokeStyle = '#fffcf3'; g.lineWidth = 1.6; for (const y of [11, 16]) { g.beginPath(); g.moveTo(7, y); g.quadraticCurveTo(10.5, y - 3, 14, y); g.quadraticCurveTo(17.5, y + 3, 21, y); g.stroke(); } };
+const RES_ICON = g => { g.beginPath(); g.arc(12, 12, 9.2, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); g.beginPath(); g.arc(12, 12, 7.6, 0, 7); g.fillStyle = '#2d82a0'; g.fill(); g.strokeStyle = '#fcfbf8'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(6.8, 12); g.quadraticCurveTo(9.4, 9.8, 12, 12); g.quadraticCurveTo(14.6, 14.2, 17.2, 12); g.stroke(); g.beginPath(); g.arc(12, 12, 8.2, 0, 7); g.lineWidth = 1.2; g.strokeStyle = '#0f5c78'; g.stroke(); };
 function makeImage(id) {
   if (map.hasImage(id)) return;
   if (id.startsWith('tree-')) { const k = +id.slice(5); addImg(id, k < 3 ? 14 : 20, k < 3 ? 33 : 26, g => drawTree(g, k)); return; }
-  if (id.startsWith('lbl-')) { const n = NODE.get(id.slice(4)); if (n) { const r = n.kind === 'reservoir' && RESV.get(n.id.slice(2)); label(id, n.name.replace('（興建中）', '') + (r && r.pct != null ? `　${fmt1(r.pct)}%` : ''), n.kind === 'desal' ? { color: '#8a3b28', stroke: '#d9a594' } : r || n.kind === 'reservoir' ? { color: '#1f5f86', stroke: '#a9cbe0' } : {}); } return; }
+  if (id.startsWith('sb-')) { const f = D.subs.features[+id.slice(3)]; if (f) label(id, f.properties.n.replace(/淨水場$/, ''), { font: '500 11px "Noto Sans TC", sans-serif', color: '#3b3a36' }); return; }
+  if (id.startsWith('lbl-')) { const n = NODE.get(id.slice(4)); if (n) { const r = n.kind === 'reservoir' && RESV.get(n.id.slice(2)); label(id, n.name.replace('（興建中）', '') + (r && r.pct != null ? ` ${fmt1(r.pct)}%` : ''), n.kind === 'desal' ? { font: '600 11.5px "Noto Sans TC", sans-serif', color: '#a63d2f' } : r || n.kind === 'reservoir' ? { font: '700 12.5px "Noto Serif TC", Georgia, serif', color: '#0a4a63' } : n.kind === 'weir' ? { font: '600 12px "Noto Serif TC", Georgia, serif', color: '#1b3946' } : { font: '600 11.5px "Noto Sans TC", sans-serif', color: '#1d1d1b' }); } return; }
   if (id.startsWith('ic-res-')) {
     const r = RESV.get(id.slice(7));
-    if (!r || r.pct == null) { addImg(id, 28, 28, RES_ICON); return; }   // 沒有蓄水率（澄清湖、鳳山水庫、數字不合理的阿公店）：畫一般水庫圖示
-    const pct = Math.max(0, Math.min(100, r.pct));   // 水位高度＝蓄水率，用藍色（不用紅橙黃綠）
-    addImg(id, 30, 30, g => { g.beginPath(); g.arc(15, 15, 12.5, 0, 7); g.fillStyle = '#fffcf3'; g.fill(); g.save(); g.beginPath(); g.arc(15, 15, 11.3, 0, 7); g.clip();
-      const y = 26.3 - 22.6 * pct / 100; g.fillStyle = '#5aa7c4'; g.fillRect(0, y, 30, 30); g.fillStyle = '#d4ecf4'; g.fillRect(0, y, 30, 1.6); g.restore();
-      g.beginPath(); g.arc(15, 15, 12.5, 0, 7); g.lineWidth = 1.6; g.strokeStyle = '#1f5f86'; g.stroke(); });
+    if (!r || r.pct == null) { addImg(id, 24, 24, RES_ICON); return; }   // 沒有蓄水率：畫極簡水庫圓章
+    const pct = Math.max(0, Math.min(100, r.pct));   // 水位高度＝蓄水率（單一深水藍）
+    addImg(id, 24, 24, g => {
+      g.beginPath(); g.arc(12, 12, 10, 0, 7); g.fillStyle = 'rgba(252,251,248,.92)'; g.fill();
+      g.beginPath(); g.arc(12, 12, 8.6, 0, 7); g.fillStyle = '#f6f4ee'; g.fill();
+      g.save(); g.beginPath(); g.arc(12, 12, 8, 0, 7); g.clip();
+      const y = 20 - 16 * pct / 100; g.fillStyle = '#1e7594'; g.fillRect(0, y, 24, 24); g.fillStyle = '#a8d5e5'; g.fillRect(0, y, 24, 1.3); g.restore();
+      g.beginPath(); g.arc(12, 12, 8.6, 0, 7); g.lineWidth = 1.3; g.strokeStyle = '#0f5c78'; g.stroke();
+    });
     return;
   }
-  if (id.startsWith('sup-')) { const p = D.support.features.find(f => f.properties.id === id.slice(4))?.properties; if (p) label(id, supText(p), { font: '600 11.5px "Noto Sans TC", sans-serif', ...(p.status === 'building' ? { color: '#8a3b28', stroke: '#d9a594' } : { color: '#1f4f78', stroke: '#9fbdd6' }) }); return; }
-  if (id.startsWith('dl-')) { const p = D.drinks?.features.find(f => f.properties.id === id.slice(3))?.properties; if (p) label(id, p.name, { font: '600 11.5px "Noto Sans TC", sans-serif', color: '#6b4420', stroke: '#d8b98f' }); return; }
-  if (id.startsWith('ic-drink-')) { const k = id.slice(9); if (DRINK_DRAW[k]) addImg(id, 28, 28, g => drinkIcon(g, k)); return; }
-  if (id.startsWith('ic-') && FL_DRAW[id.slice(3)]) { addImg(id, 28, 28, FL_DRAW[id.slice(3)]); return; }
-  if (id.startsWith('fl-')) { const p = D.fuliu?.features.find(f => f.properties.id === id.slice(3))?.properties; if (p) label(id, p.short || p.name, { font: '600 11.5px "Noto Sans TC", sans-serif', ...(p.grp === 'hist' ? { color: '#6e5330', stroke: '#d6c3a0' } : { color: '#8a3b28', stroke: '#d9a594' }) }); return; }
-  if (id.startsWith('town-')) { const f = D.towns.features.find(x => x.properties.code === id.slice(5)); if (f) label(id, f.properties.town, { pill: false, font: '500 12.5px "Noto Sans TC", sans-serif', color: '#7a7060' }); return; }
-  if (id.startsWith('cl-')) { const n = id.slice(3); addImg(id, 30, 30, g => { g.beginPath(); g.arc(15, 15, 12.5, 0, 7); g.fillStyle = '#fffcf3'; g.fill(); g.lineWidth = 2; g.strokeStyle = PAL.rust; g.stroke(); g.fillStyle = PAL.rust; g.font = '600 12px "IBM Plex Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 15, 15.5); }); return; }
-  const S = 28;
+  if (id.startsWith('sup-')) { const p = D.support.features.find(f => f.properties.id === id.slice(4))?.properties; if (p) label(id, supText(p), { font: '600 11px "Noto Sans TC", sans-serif', color: p.status === 'building' ? '#a63d2f' : '#355c73' }); return; }
+  if (id.startsWith('dl-')) { const p = D.drinks?.features.find(f => f.properties.id === id.slice(3))?.properties; if (p) label(id, p.name, { font: '600 11.5px "Noto Sans TC", sans-serif', color: '#6b491f' }); return; }
+  if (id.startsWith('ic-drink-')) { const k = id.slice(9); if (DRINK_DRAW[k]) addImg(id, 24, 24, g => drinkIcon(g, k)); return; }
+  if (id.startsWith('ic-') && FL_DRAW[id.slice(3)]) { addImg(id, 26, 26, FL_DRAW[id.slice(3)]); return; }
+  if (id.startsWith('fl-')) { const p = D.fuliu?.features.find(f => f.properties.id === id.slice(3))?.properties; if (p) label(id, p.short || p.name, { font: '600 11px "Noto Sans TC", sans-serif', color: p.grp === 'hist' ? '#6e5330' : '#a63d2f' }); return; }
+  if (id.startsWith('town-')) { const f = D.towns.features.find(x => x.properties.code === id.slice(5)); if (f) label(id, f.properties.town, { font: '500 11.5px "Noto Sans TC", sans-serif', color: '#747067', halo: 3 }); return; }
+  if (id.startsWith('cl-')) { const n = id.slice(3); addImg(id, 26, 26, g => { g.beginPath(); g.arc(13, 13, 10.5, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = PAL.rust; g.stroke(); g.fillStyle = PAL.rust; g.font = '600 11px "IBM Plex Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, 13, 13.5); }); return; }
+  const S = 22;
   const draw = {
-    'ic-plant': g => { rr(g, 3, 5, 22, 18, 4); g.fillStyle = '#fffcf3'; g.fill(); g.strokeStyle = '#263c35'; g.lineWidth = 1.4; g.stroke(); g.fillStyle = '#86c6cc'; g.fillRect(6.5, 9, 6.5, 10); g.fillRect(15, 9, 6.5, 10); g.strokeStyle = lineOf('#86c6cc'); g.lineWidth = .8; g.strokeRect(6.5, 9, 6.5, 10); g.strokeRect(15, 9, 6.5, 10); },
-    'ic-reservoir': RES_ICON,
-    'ic-weir': g => { rr(g, 3, 8, 22, 12, 3); g.fillStyle = '#e8e2d3'; g.fill(); g.strokeStyle = '#263c35'; g.lineWidth = 1.3; g.stroke(); g.fillStyle = '#5b8f96'; for (let x = 6; x < 23; x += 4) g.fillRect(x, 10.5, 2, 7); },
-    'ic-intake': g => { g.beginPath(); g.arc(14, 14, 10, 0, 7); g.fillStyle = '#fffcf3'; g.fill(); g.strokeStyle = '#263c35'; g.lineWidth = 1.3; g.stroke(); g.strokeStyle = '#2e8ea0'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(7.5, 14); g.lineTo(19, 14); g.stroke(); g.beginPath(); g.moveTo(16, 10.5); g.lineTo(20, 14); g.lineTo(16, 17.5); g.stroke(); },
-    'ic-desal': g => { rr(g, 3, 5, 22, 18, 4); g.fillStyle = 'rgba(240,217,207,.95)'; g.fill(); g.setLineDash([3, 2]); g.strokeStyle = '#ac4931'; g.lineWidth = 1.5; g.stroke(); g.setLineDash([]); g.strokeStyle = '#2e8ea0'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(6.5, 17); g.quadraticCurveTo(10, 13, 14, 17); g.quadraticCurveTo(18, 21, 21.5, 17); g.stroke(); g.fillStyle = '#ac4931'; g.font = '700 7px sans-serif'; g.textAlign = 'center'; g.fillText('RO', 14, 11.5); },
-    'ic-desal_tank': g => { rr(g, 6, 7, 16, 14, 2); g.fillStyle = 'rgba(240,217,207,.8)'; g.fill(); g.setLineDash([2.5, 2]); g.strokeStyle = '#ac4931'; g.lineWidth = 1.4; g.stroke(); g.setLineDash([]); },
-    'ic-well': g => { g.beginPath(); g.arc(14, 14, 9, 0, 7); g.fillStyle = '#fffcf3'; g.fill(); g.strokeStyle = '#263c35'; g.stroke(); g.fillStyle = '#2e8ea0'; g.beginPath(); g.arc(14, 14, 3.5, 0, 7); g.fill(); },
-    'ic-sgw': g => { g.save(); g.translate(14, 14); g.rotate(Math.PI / 4); g.fillStyle = '#9a6b4a'; g.fillRect(-6, -6, 12, 12); g.strokeStyle = '#4a3428'; g.lineWidth = 1.2; g.strokeRect(-6, -6, 12, 12); g.restore(); },
-    'ic-sgw-off': g => { g.save(); g.translate(14, 14); g.rotate(Math.PI / 4); g.fillStyle = 'rgba(154,107,74,.25)'; g.fillRect(-6, -6, 12, 12); g.strokeStyle = '#8a6b5a'; g.setLineDash([2, 2]); g.strokeRect(-6, -6, 12, 12); g.restore(); },
-    'ev-official': g => { g.beginPath(); g.moveTo(14, 3); g.lineTo(25, 23); g.lineTo(3, 23); g.closePath(); g.fillStyle = '#fffcf3'; g.fill(); g.strokeStyle = PAL.rust; g.lineWidth = 2; g.stroke(); g.fillStyle = PAL.rust; g.fillRect(13, 10, 2, 7); g.fillRect(13, 18.5, 2, 2); },
-    'ev-academic': g => { g.beginPath(); g.moveTo(14, 3); g.lineTo(25, 23); g.lineTo(3, 23); g.closePath(); g.fillStyle = '#fffcf3'; g.fill(); g.setLineDash([.5, 2.6]); g.lineCap = 'round'; g.strokeStyle = PAL.rust; g.lineWidth = 2.2; g.stroke(); g.setLineDash([]); g.fillStyle = PAL.rust; g.fillRect(13, 10, 2, 7); g.fillRect(13, 18.5, 2, 2); },
-    'ev-civil': g => { g.beginPath(); g.moveTo(14, 3); g.lineTo(25, 23); g.lineTo(3, 23); g.closePath(); g.fillStyle = '#fffcf3'; g.fill(); g.setLineDash([3, 2]); g.strokeStyle = PAL.rust; g.lineWidth = 2; g.stroke(); g.setLineDash([]); g.fillStyle = PAL.rust; g.fillRect(13, 10, 2, 7); g.fillRect(13, 18.5, 2, 2); }
+    // 淨水場：極簡幾何深水藍圓點＋細白光暈與中心點（取代粗框插座方塊）
+    'ic-plant': g => { g.beginPath(); g.arc(11, 11, 7.2, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); g.beginPath(); g.arc(11, 11, 5.4, 0, 7); g.fillStyle = '#0f5c78'; g.fill(); g.beginPath(); g.arc(11, 11, 1.8, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); },
+    'ic-reservoir': g => { g.save(); g.scale(22 / 24, 22 / 24); RES_ICON(g); g.restore(); },
+    // 攔河堰：俐落水平水門短條＋細白光暈
+    'ic-weir': g => { rr(g, 2.5, 6.5, 17, 9, 2.2); g.fillStyle = '#fcfbf8'; g.fill(); rr(g, 4, 8, 14, 6, 1.5); g.fillStyle = '#1b3946'; g.fill(); g.fillStyle = '#8cc7db'; g.fillRect(7.5, 9.5, 2, 3); g.fillRect(12.5, 9.5, 2, 3); },
+    // 取水口：極簡水藍菱形
+    'ic-intake': g => { g.save(); g.translate(11, 11); g.rotate(Math.PI / 4); g.fillStyle = '#fcfbf8'; g.fillRect(-5.6, -5.6, 11.2, 11.2); g.fillStyle = '#1e7594'; g.fillRect(-4.1, -4.1, 8.2, 8.2); g.restore(); },
+    // 海淡廠（興建中）：赭紅虛線圓章
+    'ic-desal': g => { g.beginPath(); g.arc(11, 11, 7.6, 0, 7); g.fillStyle = 'rgba(252,251,248,.94)'; g.fill(); g.setLineDash([2.5, 2]); g.strokeStyle = '#a63d2f'; g.lineWidth = 1.4; g.stroke(); g.setLineDash([]); g.fillStyle = '#a63d2f'; g.font = '700 6.5px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('RO', 11, 11.5); },
+    'ic-desal_tank': g => { rr(g, 5.5, 6.5, 11, 9, 1.8); g.fillStyle = 'rgba(252,251,248,.9)'; g.fill(); g.setLineDash([2, 1.8]); g.strokeStyle = '#a63d2f'; g.lineWidth = 1.2; g.stroke(); g.setLineDash([]); },
+    // 湧泉：細膩空心青圓＋內水滴感圓心
+    'ic-spring': g => { g.beginPath(); g.arc(11, 11, 6.8, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); g.beginPath(); g.arc(11, 11, 5.2, 0, 7); g.fillStyle = '#d7ecf2'; g.fill(); g.strokeStyle = '#0f5c78'; g.lineWidth = 1.2; g.stroke(); g.beginPath(); g.arc(11, 11, 2, 0, 7); g.fillStyle = '#0f5c78'; g.fill(); },
+    // 海淡場（營運）：水藍雙波圓章
+    'ic-sea': g => { g.beginPath(); g.arc(11, 11, 7.6, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); g.beginPath(); g.arc(11, 11, 6.2, 0, 7); g.fillStyle = '#dcecf2'; g.fill(); g.strokeStyle = '#0f5c78'; g.lineWidth = 1.2; g.stroke(); g.strokeStyle = '#0f5c78'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(6.8, 11); g.quadraticCurveTo(9, 8.8, 11, 11); g.quadraticCurveTo(13, 13.2, 15.2, 11); g.stroke(); },
+    // 深水井：輕巧同心細圓
+    'ic-well': g => { g.beginPath(); g.arc(11, 11, 6.2, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); g.beginPath(); g.arc(11, 11, 4.6, 0, 7); g.strokeStyle = '#237996'; g.lineWidth = 1.4; g.stroke(); g.fillStyle = '#237996'; g.beginPath(); g.arc(11, 11, 1.8, 0, 7); g.fill(); },
+    'ic-sgw': g => { g.save(); g.translate(11, 11); g.rotate(Math.PI / 4); g.fillStyle = '#875e2b'; g.fillRect(-4.8, -4.8, 9.6, 9.6); g.strokeStyle = '#fcfbf8'; g.lineWidth = 1.2; g.strokeRect(-4.8, -4.8, 9.6, 9.6); g.restore(); },
+    'ic-sgw-off': g => { g.save(); g.translate(11, 11); g.rotate(Math.PI / 4); g.fillStyle = 'rgba(135,94,43,.22)'; g.fillRect(-4.8, -4.8, 9.6, 9.6); g.strokeStyle = '#875e2b'; g.setLineDash([2, 2]); g.strokeRect(-4.8, -4.8, 9.6, 9.6); g.restore(); },
+    'ev-official': g => { g.beginPath(); g.moveTo(11, 3); g.lineTo(19, 18); g.lineTo(3, 18); g.closePath(); g.fillStyle = '#fcfbf8'; g.fill(); g.strokeStyle = PAL.rust; g.lineWidth = 1.6; g.stroke(); g.fillStyle = PAL.rust; g.fillRect(10.2, 8.5, 1.6, 5); g.fillRect(10.2, 14.6, 1.6, 1.6); },
+    'ev-academic': g => { g.beginPath(); g.moveTo(11, 3); g.lineTo(19, 18); g.lineTo(3, 18); g.closePath(); g.fillStyle = '#fcfbf8'; g.fill(); g.setLineDash([.6, 2.2]); g.lineCap = 'round'; g.strokeStyle = PAL.rust; g.lineWidth = 1.8; g.stroke(); g.setLineDash([]); g.fillStyle = PAL.rust; g.fillRect(10.2, 8.5, 1.6, 5); g.fillRect(10.2, 14.6, 1.6, 1.6); },
+    'ev-civil': g => { g.beginPath(); g.moveTo(11, 3); g.lineTo(19, 18); g.lineTo(3, 18); g.closePath(); g.fillStyle = '#fcfbf8'; g.fill(); g.setLineDash([2.5, 1.8]); g.strokeStyle = PAL.rust; g.lineWidth = 1.6; g.stroke(); g.setLineDash([]); g.fillStyle = PAL.rust; g.fillRect(10.2, 8.5, 1.6, 5); g.fillRect(10.2, 14.6, 1.6, 1.6); }
   }[id];
   if (draw) { addImg(id, S, S, draw); return; }
   const pat = (fn) => addImg(id, 12, 12, fn);
@@ -431,7 +451,7 @@ const DRINK_DRAW = {
   coffee: g => { g.beginPath(); g.moveTo(7.5, 11); g.lineTo(19, 11); g.lineTo(17.6, 21.5); g.lineTo(8.9, 21.5); g.closePath(); g.fillStyle = '#c9a27a'; g.fill(); g.strokeStyle = '#6b4420'; g.lineWidth = 1.2; g.stroke(); g.beginPath(); g.arc(19.3, 15, 2.6, -1.3, 1.3); g.stroke(); g.strokeStyle = '#9b8670'; g.lineWidth = 1; g.beginPath(); g.moveTo(11, 9); g.quadraticCurveTo(9.8, 7, 11, 5.2); g.moveTo(15, 9); g.quadraticCurveTo(13.8, 7, 15, 5.2); g.stroke(); },
   bottle: g => { g.beginPath(); g.moveTo(12, 8.5); g.lineTo(16, 8.5); g.lineTo(18, 12); g.lineTo(18, 22); g.quadraticCurveTo(18, 23.2, 16.8, 23.2); g.lineTo(11.2, 23.2); g.quadraticCurveTo(10, 23.2, 10, 22); g.lineTo(10, 12); g.closePath(); g.fillStyle = '#d7ece9'; g.fill(); g.strokeStyle = '#2f6f78'; g.lineWidth = 1.1; g.stroke(); g.fillStyle = DRINK_COL; g.fillRect(12, 5, 4, 3.2); g.fillRect(10, 14.5, 8, 4); }
 };
-function drinkIcon(g, k) { rr(g, 2.5, 2.5, 23, 23, 6); g.fillStyle = '#fffcf3'; g.fill(); g.strokeStyle = DRINK_COL; g.lineWidth = 1.6; g.stroke(); DRINK_DRAW[k](g); }
+function drinkIcon(g, k) { g.save(); g.scale(24 / 28, 24 / 28); g.beginPath(); g.arc(14, 14, 11.5, 0, 7); g.fillStyle = '#fcfbf8'; g.fill(); g.strokeStyle = DRINK_COL; g.lineWidth = 1.5; g.stroke(); DRINK_DRAW[k](g); g.restore(); }
 function drinkIconURL(k) { const R = 2, c = document.createElement('canvas'); c.width = c.height = 28 * R; const g = c.getContext('2d'); g.scale(R, R); drinkIcon(g, k); return c.toDataURL(); }
 
 /* 伏流水圖示：深褐＝1929 年新竹水道（歷史），鏽紅虛線框＝油羅溪伏流水（興建中） */
@@ -505,6 +525,7 @@ function ensureOn(...ks) { let ch = false; for (const k of ks) if (!ON[k]) { ON[
 let PN = 'home';
 function showPanel(name) {
   PN = name || null;
+  document.body.classList.toggle('pn-closed', !PN);
   document.querySelectorAll('.pn').forEach(p => { p.hidden = p.id !== 'pn-' + PN; });
   if ($('grab')) { $('grab').hidden = !PN; if (narrow() && PN && PN !== 'home') sheet('mid'); else if (narrow() && PN) sheet(PVIEW === 'start' ? 'low' : 'mid'); }
   document.querySelectorAll('.rail [data-pn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pn === (PN))));
@@ -531,7 +552,7 @@ function mapPad(withInfo) {
   resetPad();   // 清掉舊的永久留白
   let p;
   if (narrow()) { const d = $('dock'), h = PN && d ? d.getBoundingClientRect().height : 0; p = { top: 74, bottom: Math.round(Math.max(h, withInfo ? map.getContainer().clientHeight * .5 : 0) + 40), left: 24, right: 24 }; }
-  else p = { top: 60, bottom: 60, left: PN && $('dock') ? $('dock').offsetLeft + $('dock').offsetWidth + 42 : 110, right: withInfo ? 450 : 80 };
+  else p = { top: 48, bottom: 54, left: PN && $('dock') ? $('dock').offsetWidth + 32 : 48, right: withInfo ? 430 : 64 };
   // 留白加起來不能超過地圖（否則 fitBounds 會放棄移動）：至少留 160 px 給要框的範圍
   const el = map.getContainer(), fit = (a, b, room) => { const s = p[a] + p[b], m = Math.max(0, room - 160); if (s > m) { const f = m / s; p[a] = Math.round(p[a] * f); p[b] = Math.round(p[b] * f); } };
   fit('left', 'right', el.clientWidth); fit('top', 'bottom', el.clientHeight);
@@ -842,23 +863,20 @@ function buildUI() {
   }
   syncLayerUI();
   $('legend').innerHTML = `<div class="lg-h">水路</div>
-    <span><s style="border-color:#2f8ea0;border-top-width:3.5px"></s>你的水走的河段</span>
-    <span><s style="border-color:#4a6f8f;border-top-style:dashed"></s>導水路、管線</span>
-    <span><s style="border-color:${PAL.support};border-top-style:dashed"></s>從別的縣市支援（點路線才顯示水流）</span>
-    <span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#2b84d6;box-shadow:0 0 0 2px #fff,0 0 6px #2b84d6"></i>藍色光點＝水流方向</span>
-    <em>管線多半沒有公開，地圖沿主要道路推定；隧道畫成直線。</em>
-    <div class="lg-h">底圖（四區同一套）</div>
-    <span><i style="display:inline-block;width:22px;height:14px;border-radius:3px;background:#a3bb7f"></i>森林</span>
-    <span><i style="display:inline-block;width:22px;height:14px;border-radius:3px;background:#e6ecd3"></i>農地</span>
-    <span><i style="display:inline-block;width:22px;height:14px;border-radius:3px;background:#fff;box-shadow:inset 0 0 0 1px #d5d5d5"></i>建築、道路、公共設施</span>
-    <span><i style="display:inline-block;width:22px;height:14px;border-radius:3px;background:#cde2ea"></i>河道、水庫、埤塘、溝渠</span>
-    <em>地面：ESA WorldCover 2021 和 OpenStreetMap；山的明暗：內政部 2026 年數值地形。約 58 公尺一格，小地塊會併到周圍。</em>
-    <div class="lg-h">區域</div>
-    <span><i style="display:inline-block;width:22px;height:14px;border-radius:3px;background:${HOME_COL}33;box-shadow:inset 0 0 0 2px ${HOME_EDGE}"></i>你選的地方</span>
-    <div class="lg-h">圖示</div>
-    <span>水庫圖示裡的水位＝目前蓄水率（用藍色，不用紅黃綠）</span>
-    <span>咖啡色外框＝飲品，點了看品項和水路</span>
-    <span><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${PEN_COL};box-shadow:0 0 0 1.5px #fff"></i>被罰過水污染的地方（按「在地圖上看」才出現）</span>`;
+    <span><s style="border-color:#0f5c78;border-top-width:3px"></s>你的水走的河段</span>
+    <span><s style="border-color:#355c73;border-top-style:dashed"></s>導水路、管線（推定）</span>
+    <span><s style="border-color:${PAL.support};border-top-style:dashed"></s>跨縣市支援（點路線顯示水流）</span>
+    <span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0f5c78;box-shadow:0 0 0 2px #fcfbf8,0 0 5px #0f5c78"></i>水流方向光點</span>
+    <em>管線多半未公開，地圖沿主要道路推定；隧道畫成直線。</em>
+    <div class="lg-h">地形與底圖</div>
+    <span><i style="display:inline-block;width:18px;height:12px;border-radius:2px;background:#dce0d5;border:1px solid #c4c0b4"></i>低飽和山坡與地表陰影</span>
+    <span><i style="display:inline-block;width:18px;height:12px;border-radius:2px;background:#c4dde6"></i>河道、水庫與水體</span>
+    <em>地面：ESA WorldCover 2021、OSM；地形：內政部 2026 年 20 公尺數值地形。</em>
+    <div class="lg-h">區域與設施</div>
+    <span><i style="display:inline-block;width:18px;height:12px;border-radius:2px;background:${HOME_COL}44;box-shadow:inset 0 0 0 1.6px ${HOME_EDGE}"></i>你選的地方</span>
+    <span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0f5c78;box-shadow:inset 0 0 0 2.5px #0f5c78,0 0 0 1.5px #fcfbf8"></i>淨水場　<i style="display:inline-block;width:12px;height:5px;border-radius:1px;background:#1b3946"></i>攔河堰</span>
+    <span>水庫圓章水位＝目前蓄水率</span>
+    <span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${PEN_COL};box-shadow:0 0 0 1.5px #fcfbf8"></i>上游水污染裁罰點（點「在地圖上看」顯示）</span>`;
   $('legendBtn2').onclick = () => $('legendBtn').click();
   $('legendBtn').onclick = () => { const h = !$('legend').hidden; $('legend').hidden = h; $('legendBtn').setAttribute('aria-expanded', String(!h)); };
   document.querySelectorAll('.rail [data-pn]').forEach(b => b.onclick = () => showPanel(PN === b.dataset.pn ? (narrow() ? 'home' : null) : b.dataset.pn));
@@ -881,7 +899,7 @@ function buildUI() {
   buildEntries();
   // 選單：縣市清單照地區排；選了別區的縣市就換到那一區
   const sc = $('selCounty'), st = $('selTown'), sv = $('selVill');
-  sc.innerHTML = '<option value="">縣市</option>' + Object.values(REGIONS).flatMap(r => r.counties).filter(c => TOWN[c]).map(c => `<option>${esc(c)}</option>`).join('');
+  sc.innerHTML = '<option value="">縣市</option>' + RG_ORDER().flatMap(k => REGIONS[k].counties).filter(c => TOWN[c]).map(c => `<option>${esc(c)}</option>`).join('');
   if (REGION !== 'hc' && REGIONS[REGION].counties.length === 1) sc.value = REGIONS[REGION].counties[0];
   fillTowns();
   sc.onchange = () => {
@@ -969,7 +987,7 @@ function onSelect() {
   if (SEL.fkey === 'f-ml-21') { SEL.plants = []; SEL.sea = 1; }   // 台鹽通霄廠：用海水，不接自來水的水路
   hidePens();
   stopTour();
-  setRegion(SEL.feats.length ? rgOf(SEL.feats[0].properties) : rgOf(NODE.get(SEL.plants[0])));
+  { const g = SEL.feats.length ? rgOf(SEL.feats[0].properties) : rgOf(NODE.get(SEL.plants[0])); setRegion(g); loadDetail(g); }
   setTimeout(applyFocus, 0);
   clearRipple(); jtStop(); syncBadges();
   if (!$('info').hidden) closeInfo();
@@ -1065,7 +1083,7 @@ function pointAt(pl, s) {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 }
 const SUPPORT_FLOWS = [];
-const FLOW_COL = '#2b84d6';   // 水流光點一律藍色
+const FLOW_COL = '#0f5c78';   // 水流光點：深水墨藍
 let SUPPORT_ON = null;        // 跨區支援：點了哪一條才顯示那一條的水流
 /* 光點遮擋：3D 時從鏡頭到水路上每 400 公尺取一點，沿視線取 9 個點比地形高度，被山擋住就不畫。
    每格只算約 350 次地形高度（約 2 毫秒），分好幾格輪流更新 */
@@ -1118,7 +1136,7 @@ function playJourney() {
   let maxD = 0;
   for (const f of D.vill.features) {
     const ps = f.properties.plants.filter(p => SEL.plants.includes(p));
-    if (isPlace ? !homeCodes.has(f.properties.code) : !ps.length) continue;
+    if (isPlace ? !homeCodes.has(f.properties.code) : !ps.length) continue; if (!hasPoly(f)) { if (!isPlace) loadDetail(rgOf(f.properties)); continue; }
     const pidx = ps.length ? SEL.plants.indexOf(ps[0]) : 0;
     let d = 0; const n = NODE.get(ps[0] || pid);
     if (n) d = distM([n.lon, n.lat], [f.properties.lon, f.properties.lat]) / 1000;
@@ -1128,7 +1146,7 @@ function playJourney() {
   A.maxD = Math.max(1, maxD);
   map.getSource('supply').setData(FC(feats));
   const ring = SEL.kind === 'town' ? D.towns.features.filter(f => f.properties.county === SEL.county && f.properties.town === SEL.town) : SEL.kind === 'vill' || SEL.kind === 'fac' ? SEL.feats : [];
-  map.getSource('homering').setData(FC(ring.map(f => ({ type: 'Feature', properties: {}, geometry: f.geometry }))));
+  map.getSource('homering').setData(FC(ring.filter(hasPoly).map(f => ({ type: 'Feature', properties: {}, geometry: f.geometry }))));
   A.supHi = isPlace ? .15 : .3; A.supLo = isPlace ? .1 : .22;
   setSupply(-1, 0);
   stepCards(-1); setFocus(null);
@@ -1175,9 +1193,9 @@ function showAll(pids) {
 }
 function deliverLine(pid) {   // 淨水場 → 你選的地方：沿主要道路推定（實際配水管網沒有公開）
   const n = pid && NODE.get(pid); if (!n || !SEL || SEL.kind === 'plant' || !SEL.feats.length) return null;
-  const c = destPt(pid); if (distM([n.lon, n.lat], c) < 300) return null;
-  const co = roadPath([n.lon, n.lat], c, () => refreshDeliver(pid));
-  return { type: 'Feature', properties: { plant: pid, kind: 'deliver', est: co ? 'road' : '', name: co ? '送水管（沿道路推定）' : '送水（示意）' }, geometry: { type: 'LineString', coordinates: co || [[n.lon, n.lat], c] } };
+  const c = destPt(pid), a = supplyPt(pid).slice(0, 2); if (distM(a, c) < 300) return null;
+  const co = roadPath(a, c, () => refreshDeliver(pid));
+  return { type: 'Feature', properties: { plant: pid, kind: 'deliver', est: co ? 'road' : '', name: co ? '送水管（沿道路推定）' : '送水（示意）' }, geometry: { type: 'LineString', coordinates: co || [a, c] } };
 }
 function parkBoxes() {   // 在每個園區範圍裡排格子狀的廠房方塊（決定性亂數，每次載入長一樣）
   const out = []; if (!D.parks) return FC();
@@ -1335,7 +1353,7 @@ function openMovement(id, fly) {
   }
 }
 /* ================= 點地圖 ================= */
-const CLICK_ORDER = ['drinks', 'fac', 'fl-pts-hist', 'fl-pts-fuliu', 'pen-pt', 'sgw', 'wq', 'nodes-desal', 'nodes-main', 'fl-hist-line', 'fl-pipe', 'support-line', 'support-building', 'up-line', 'canal-line', 'dwz-fill', 'parks-sci', 'parks-ind', 'parks-plan', 'mov-fill', 'resw', 'rivers', 'vill-hit'];
+const CLICK_ORDER = ['drinks', 'fac', 'fl-pts-hist', 'fl-pts-fuliu', 'pen-pt', 'sgw', 'wq', 'nodes-desal', 'nodes-main', 'subs-on', 'subs', 'fl-hist-line', 'fl-pipe', 'support-line', 'support-building', 'up-line', 'canal-line', 'dwz-fill', 'parks-sci', 'parks-ind', 'parks-plan', 'mov-fill', 'resw', 'rivers', 'vill-hit'];
 function bindMapEvents() {
   map.on('click', e => {
     if (OVER()) { const f = map.queryRenderedFeatures(e.point, { layers: ['rg-fill'] })[0], rg = f && Object.keys(REGIONS).find(k => REGIONS[k].counties.includes(f.properties.name)); if (rg) goRegion(rg); return; }   // 全台視角：點色塊放大到那一區
@@ -1352,6 +1370,7 @@ function bindMapEvents() {
     if (L === 'sgw') return openSgw(p.id);
     if (L === 'wq') return openWq(p.id);
     if (L.startsWith('nodes')) return openNode(p.id);
+    if (L.startsWith('subs')) return openSub(p.id);
     if (L.startsWith('support')) return openSupport(p.id);
     if (L === 'up-line') return;
     if (L === 'canal-line') return openCanal(p.id, false);
@@ -1432,7 +1451,7 @@ function openCatch(ref, refs, top) {   // top：旅程用，鏡頭改成正上�
 }
 const gmap = (lat, lon) => `<a href="https://www.google.com/maps/search/?api=1&query=${lat},${lon}" target="_blank" rel="noopener">在 Google 地圖上看這裡</a>`;
 const dl = rows => `<dl>${rows.filter(r => r[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`;
-const KIND = { plant: '淨水場', reservoir: '水庫', weir: '攔河堰', intake: '取水口', desal: '海水淡化廠', desal_tank: '海淡受水池', well: '地下水井' };
+const KIND = { plant: '淨水場', reservoir: '水庫', weir: '攔河堰', intake: '取水口', desal: '海水淡化廠', desal_tank: '海淡受水池', well: '地下水井', spring: '湧泉', fuliu: '伏流水', sea: '海水淡化廠' };
 function openNode(id) {
   const n = NODE.get(id); if (!n) return;
   let body = '';
@@ -1455,6 +1474,7 @@ function openNode(id) {
       (n.kind.startsWith('desal') ? '<p class="src">資料：<a href="https://www.wra.gov.tw/wranb/cp.aspx?n=37866" target="_blank" rel="noopener">水利署北區水資源分署〈新竹海水淡化廠〉</a></p>' : '') +
       `<div class="act">${ic ? `<button type="button" class="primary" data-catch="${esc(ic.id)}">看上游集水範圍</button>` : ''}${dwzButtons(id)}${canalButtons(id)}${gmap(n.lat, n.lon)}</div>`;
   }
+  if (n.src?.length) body = body.replace(/<p class="src">轄區文字：.*?<\/p>/, `<p class="src">位置：${esc(n.pos)}</p>`) + `<p class="src">資料：${n.src.map(x => extA(x.url, x.name)).join('、')}</p>`;
   openInfo(KIND[n.kind] || '設施', n.name, body);
 }
 function plantOnly(pid) {
@@ -1503,7 +1523,7 @@ function buildFacList() {
   $('facSub').textContent = REGIONS[rg] ? `${REGIONS[rg].name}的飲料工廠` : '飲料工廠';
   buildChainList();
   $('facSub').hidden = rg === 'hc'; if (rg === 'hc') { box.innerHTML = ''; return; }
-  if (!F.length) { box.innerHTML = '<p class="fine">資料讀不到。</p>'; return; }
+  if (!F.length) { box.innerHTML = '<p class="fine">這一區還沒有整理飲料工廠。</p>'; return; }
   const n = {}; F.forEach(f => { n[f.properties.cat] = (n[f.properties.cat] || 0) + 1; });
   const byTown = new Map(); F.forEach(f => { const t = f.properties.town; if (!byTown.has(t)) byTown.set(t, []); byTown.get(t).push(f.properties); });
   box.innerHTML = `<p class="fine">經濟部工廠登記裡，${esc(REGIONS[rg].name)}有 ${F.length} 間生產中的飲料工廠${rg === 'kh' ? '' : '（含主要飲料公司登記成其他業別的廠）'}。用所在村里的台水供水推定水源：${Object.keys(CAT).filter(k => n[k]).map(k => `${esc(CAT[k].replace(/（.*）/, ''))} ${n[k]} 間`).join('、')}。</p>
@@ -1727,12 +1747,13 @@ function locate(shop) {   // shop：在手搖飲的表單裡按定位
   const btn = $(shop ? 'shopGeo' : 'geoBtn'), msg = t => { const m = $(shop ? 'shopMsg' : 'geoMsg'); if (m) m.textContent = t; };
   if (!navigator.geolocation) { msg('這個瀏覽器不支援定位，請用上面的選單。'); return; }
   btn.disabled = true; msg('定位中…（只在你的裝置上判斷，不會記錄）');
-  navigator.geolocation.getCurrentPosition(pos => {
+  navigator.geolocation.getCurrentPosition(async pos => {
     btn.disabled = false;
     const pt = [pos.coords.longitude, pos.coords.latitude];
-    const f = D.vill.features.find(x => inGeom(pt, x.geometry));
+    const tw = D.towns.features.find(x => inGeom(pt, x.geometry)); if (tw) await loadDetail(rgOf(tw.properties));
+    const f = D.vill.features.find(x => hasPoly(x) && inGeom(pt, x.geometry));
     const snap = [Math.round(pt[0] / .005) * .005, Math.round(pt[1] / .005) * .005];
-    if (!f) { msg(`你目前不在${Object.values(REGIONS).map(r => r.counties.join('、')).join('或')}範圍內。目前只做這幾個縣市，請用上面的選單選一個地方。`); return; }
+    if (!f) { msg('定位到的地方不在台灣，請用上面的選單選一個地方。'); return; }
     const k = Math.cos(snap[1] * Math.PI / 180), px = z => 500 / (156543.03 * k / Math.pow(2, z));
     map.setPaintProperty('me', 'circle-radius', ['interpolate', ['exponential', 2], ['zoom'], 8, px(8), 16, px(16)]);
     map.getSource('me').setData(FC([{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: snap } }]));
@@ -1748,7 +1769,9 @@ function fillAbout() {
   const st = D.status;
   $('aboutBody').innerHTML = `
   <h3>這是什麼</h3>
-  <p>「茶水表」的原型，目前做了 ${Object.keys(REGIONS).length} 區：新竹（新竹縣、新竹市，以及支援新竹的桃園石門水庫、苗栗永和山水庫）${REGIONS.ml ? '、苗栗縣' : ''}${REGIONS.tn ? '、臺南市' : ''}${REGIONS.kh ? '和高雄市（以及支援高雄的臺南南化水庫）' : ''}。地圖移到哪一區，水情就換成那一區；其他縣市只顯示淡色底圖。</p>
+  <p>「茶水表」的原型，全台 22 個縣市都查得到。新竹、苗栗、臺南、高雄做得最細，可以看到園區用水和裁罰紀錄；其他 16 區在 2026-12-25 加上，資料到鄉鎮市區：同一個鄉鎮的村里用同一組淨水場。</p>
+  <h3>位置從哪裡來</h3>
+  <p>取水口和堰壩：水利署<a href="https://web.wra.gov.tw/wratppr/sencad/" target="_blank" rel="noopener">水庫集水區暨自來水水質水量保護區查詢系統</a>的圖層，誤差約 10 公尺；台水說過其中一部分已經和現況不同。淨水場和水井：台水 36602 的官方座標。臺北、金門、馬祖的淨水場：環境部列管事業的登記座標。還有少數查不到，點開設施會寫「約略位置」。</p>
   <h3>怎麼讀這張地圖</h3>
   <ul>
     <li>村里對淨水場的對應來自台水公開的供水轄區文字（36602）。沒有寫到的村里標「待確認」；新竹市東區多數里、香山區全區只能確定屬於新竹系統。實際供水可能因調度而變動。</li>
@@ -1758,7 +1781,9 @@ function fillAbout() {
     ${D.icatch ? `<li>取水口的「上游集水範圍」是本站用內政部 20 公尺 DEM 依地形算的：下在範圍裡的雨，地面上的水會流到取水口。內政部 2026 年版在${esc(D.icatch.dem_gap?.where || '')}缺一塊（約 ${esc(D.icatch.dem_gap?.km2 ?? '')} 平方公里），大多在上坪堰集水區裡，所以上坪堰以上改用水利署公告的範圍。同樣的算法和水利署官方範圍對照如下（重疊率＝兩塊範圍的交集÷聯集）：
       <div class="tablewrap"><table><tr><th>範圍</th><th>官方</th><th>本站計算</th><th>重疊率</th></tr>${(D.icatch.validation || []).map(v => `<tr><td>${esc(v.name)}<br><span class="fine">${esc(v.kind)}</span></td><td>${fmt1(v.official_km2)}</td><td>${fmt1(v.dem_km2)}</td><td>${v.iou == null ? '—' : Math.round(v.iou * 100) + '%'}<br><span class="fine">${esc(v.compare)}</span></td></tr>`).join('')}</table></div>
       單位：平方公里。頭前溪整條流域少掉的部分集中在河口附近的平地市區，那裡有堤防和排水系統，地形算不準，但都在隆恩堰下游。</li>` : ''}
-    <li>四區的地表用同一套資料重畫：山的起伏是內政部 2026 年版 20 公尺數值地形模型，重新取樣到約 58 公尺；苗栗山區內政部檔案缺的一小塊用 Copernicus DEM 補。地面顏色是 ESA WorldCover 2021，河、溪、路是 OpenStreetMap（2026-12-21）。新竹原本用國土利用現況調查，細節比較多，為了四區一致也改成這一套。</li>
+    <li>新增 16 區的淨水場位置、供水鄉鎮和水源，來自台水公開資料（36602、供水系統行政區對照表、25687）、臺北自來水事業處、金門和連江自來水廠，以及水利署和新聞；每座設施點開都有出處。小型水井場依地區合併成一筆。</li>
+    <li>金門、馬祖離台灣本島太遠，全台畫面上的名牌是示意位置，點下去才會飛到真的地方。</li>
+    <li>全台的地表用同一套資料畫：山的起伏是內政部 2026 年版 20 公尺數值地形模型，重新取樣到約 58 公尺；苗栗山區內政部檔案缺的一小塊用 Copernicus DEM 補。地面顏色是 ESA WorldCover 2021，河、溪、路是 OpenStreetMap（2026-12-21）。新竹原本用國土利用現況調查，細節比較多，為了四區一致也改成這一套。</li>
     <li>苗栗、臺南、高雄的上游範圍，也是用這份地形推算。拿水利署公告的集水區核對：曾文水庫 483.6 對 487.2 平方公里，南化水庫 108.2 對 110.6，阿公店水庫 30.0 對 30.1。田美、士林、玉峰攔河堰的點位是推定。</li>
     <li>四區的飲料工廠：臺南、苗栗、高雄 217 家裡，165 家找到環境部列管事業的座標或同一條路的門牌，其他仍放在村里或區的中心。</li>
     ${D.dwz ? `<li>保護區有兩套：水利署依《自來水法》劃的「自來水水質水量保護區」範圍大、管土地開發；環境部依《飲用水管理條例》劃的「飲用水水源水質保護區」和「取水口一定距離」範圍小、貼著取水口，管制較嚴。湳雅、關西、新埔、內灣取水口的位置是用環境部範圍反推的（範圍是取水口上游 1000 公尺、下游 400 公尺或到指定橋梁）；尖石、梅花、五峰的範圍只往上游畫（到源頭或 1000 公尺），取水口放在範圍最下游端、用地形判斷。都仍是推估。北埔淨水場（大坪溪）沒有環境部範圍，取水口沒有畫。新埔的範圍包含霄裡溪匯流口，和經濟部曾說取水口已改到匯流口上游的說法矛盾，待台水確認。</li>` : ''}
@@ -1837,6 +1862,7 @@ function coreBoxes() {
   return CORE;
 }
 function rgAt(ll) {
+  const c0 = rgOfPt([ll.lng, ll.lat]); if (c0 && REGIONS[c0]) return c0;   // 先看縣市界，落在海上才用外框估
   const C = coreBoxes(); let best = null, bd = Infinity;
   for (const [rg, b] of Object.entries(C)) {
     const dx = Math.max(b[0] - ll.lng, 0, ll.lng - b[2]), dy = Math.max(b[1] - ll.lat, 0, ll.lat - b[3]), d = dx * dx + dy * dy;
@@ -1849,7 +1875,7 @@ let WAS_OVER = null;
 function autoRegion() {
   if (!map || SEL || TOUR.on) return;
   const ov = OVER();
-  if (!ov) { const rg = rgAt(map.getCenter()); if (rg && rg !== REGION) setRegion(rg, false); }
+  if (!ov) { const rg = rgAt(map.getCenter()); if (rg && rg !== REGION) setRegion(rg, false); else loadDetail(REGION); }
   syncBadges();
   if (ov !== WAS_OVER) { WAS_OVER = ov; renderCards(); syncLayerUI(); }
 }
@@ -1858,7 +1884,7 @@ const RES_IDS = rg => (rg === 'hc' ? ['r-10401', 'r-10405', 'r-10201', 'r-10501'
 const BADGE_AT = { hc: [121.42, 24.98], ml: [121.2, 24.4], tn: [121.0, 23.28], kh: [121.0, 22.72] };   // 徽章放在各區東邊的山區（全台視角時那裡沒有畫水路），不被左邊面板蓋住
 const MAIN_RES = { hc: 'r-10405', ml: 'r-10501', tn: 'r-30502', kh: 'r-30503' };
 const DEMO = { hc: ['新竹市', '東區'], ml: ['苗栗縣', '苗栗市'], tn: ['臺南市', '中西區'], kh: ['高雄市', '三民區'] };
-const RG_ORDER = () => ['hc', ...EXTRA].filter(rg => REGIONS[rg]);
+const RG_ORDER = () => RG_ALL.filter(rg => REGIONS[rg]);
 function resPct(id) { const r = RESV.get(id.slice(2)); return r && r.pct != null ? r.pct : null; }
 let BADGES = [];
 function syncBadges() { const on = OVER(), pin = PVIEW === 'drink' && PN === 'home' && !SEL; BADGES.forEach(b => { b.el.hidden = !on || pin; }); PINS.forEach(e => { e.hidden = !pin; }); }
@@ -1999,7 +2025,7 @@ const lineKm = c => (c && c.length > 1 ? prepLine(c).L / 1000 : 0);
 // 中心用中位數：旗津區的里包含東沙、南沙，用平均會跑到海上
 const selCenter = () => { if (!SEL || SEL.kind === 'plant' || !SEL.feats.length) return null; const mid = k => { const a = SEL.feats.map(f => f.properties[k]).sort((x, y) => x - y), n = a.length; return n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2; }; return [mid('lon'), mid('lat')]; };
 const homeGeoms = () => { const c = selCenter(); return (c ? SEL.feats.filter(f => distM(c, [f.properties.lon, f.properties.lat]) < 6e4) : SEL?.feats || []).map(f => f.geometry); };
-const toHomeKm = n => { const c = selCenter(); return c && n ? distM([n.lon, n.lat], c) / 1000 : null; };
+const toHomeKm = n => { const c = selCenter(), q = n && subsOf(n.id).length ? supplyPt(n.id) : n && [n.lon, n.lat]; return c && n ? distM(q.slice(0, 2), c) / 1000 : null; };
 function ringKm2(r) { let s = 0; const R = 6371.0088, d = Math.PI / 180; for (let i = 0; i < r.length - 1; i++) s += (r[i + 1][0] - r[i][0]) * d * (2 + Math.sin(r[i][1] * d) + Math.sin(r[i + 1][1] * d)); return Math.abs(s * R * R / 2); }
 function catchKm2(id) {
   if (id === 'c-10201') return 763.4;   // 地圖只畫了石門水庫集水區的一部分，面積用整個集水區的
@@ -2007,7 +2033,8 @@ function catchKm2(id) {
 }
 function routeKm(pid) {   // 從起點到你選的地方：河道（沿 OSM 線）＋管線（示意線）＋淨水場到你家（直線）
   const S = srcOf(pid), J = D.J.journeys[pid] || [], mine = D.paths.features.filter(f => f.properties.plant === pid);
-  const ri = J.findIndex(s => s.k === 'river'), river = S.noRiver || ri < 0 ? 0 : lineKm(stepLine(J[ri], ri));
+  const ri = J.findIndex(s => s.k === 'river'), ri0 = S.noRiver || ri < 0 ? 0 : lineKm(stepLine(J[ri], ri)); let river = ri0;
+  if (!OLD_RG.includes(rgOf(NODE.get(pid)))) river = mine.filter(f => f.properties.kind === 'river').reduce((a, f) => a + lineKm(f.geometry.coordinates), 0);   // 經過兩段河（水庫放水再取）就都算
   let pipe = S.pipe;
   if (pipe == null) {
     const by = {};
@@ -2016,7 +2043,7 @@ function routeKm(pid) {   // 從起點到你選的地方：河道（沿 OSM 線�
     pipe = Object.values(by).reduce((a, b) => a + b, 0);
   }
   const dl = deliverLine(pid), road = !!dl?.properties.est, home = road ? lineKm(dl.geometry.coordinates) : toHomeKm(NODE.get(pid)) || 0;
-  return { river, pipe, home, road, all: river + pipe + home };
+  const pp = mine.filter(f => f.properties.kind !== 'river'); return { river, pipe, home, road, spec: pp.length > 0 && pp.every(f => f.properties.est === 'spec'), all: river + pipe + home };
 }
 function mixNow(rg) { const M = D[rg]?.mix, m = M?.months?.[M.months.length - 1]; if (!m) return null; const pos = M.keys.reduce((a, k) => a + Math.max(0, m.v[k] || 0), 0) || 1; return { M, m, pct: k => Math.max(0, m.v[k] || 0) / pos * 100 }; }
 const mixAt = (rg, best) => { const M = D[rg]?.mix; let o = null; for (const m of M?.months || []) { const pos = M.keys.reduce((a, k) => a + Math.max(0, m.v[k] || 0), 0) || 1, p = k => Math.max(0, m.v[k] || 0) / pos * 100; const s = best(p); if (!o || s > o.s) o = { s, m, p }; } return o; };
@@ -2052,6 +2079,7 @@ const confTag = c => `<span class="tag ${c === '官方資料' || c === '公司�
 
 /* ---------- 摘要卡 ---------- */
 function renderSummary() {
+  paintSubs();
   const fac = SEL.kind === 'fac', H = SEL.shop, drink = fac || !!SEL.drink || !!H, fw = drink ? fwNow() : null, P = SEL.product, sub = H ? shopName(H) : P ? (P.pre || '') + prodName(P) : fac ? CHAIN.get(PRIMARY)?.short : SEL.drink || (SEL.kind === 'plant' ? plantName(PRIMARY) : '你家');
   const pids = fac ? [PRIMARY] : SEL.plants, off = SEL.conf === '官方資料';
   const sure = off && !H && !P?.two && !fw?.soft && (!drink || fw.k !== '?');   // 手搖飲、兩個工廠都做的產品，水源只能推定
@@ -2080,7 +2108,7 @@ function renderSummary() {
     : pn.length === 1 ? `水在${plantName(pids[0])}處理乾淨，再送到${HOMEW()}。`
       : `${off ? '' : '可能'}由${pn.slice(0, 4).join('、')}${pn.length > 4 ? '等' : ''} ${pn.length} 座淨水場一起供水，今天哪一座送得多，看當天調度。`;
   const parts = [R.river >= .1 && `河道 ${kmStr(R.river)}`, R.pipe >= .1 && `管線 ${kmStr(R.pipe)}`, R.home >= .1 && `淨水場到${HOMEW()} ${kmStr(R.home)}`].filter(Boolean);
-  const F = [P?.milk && MILK, fw, H && cupFact(), shareFact(PRIMARY), R.all >= .3 && { v: `約 ${kmStr(R.all)}`, t: `從${S.from || '取水的地方'}到${SEL.kind === 'plant' ? '淨水場' : HOMEW()}${pids.length > 1 ? `（走${plantName(PRIMARY)}這條）` : ''}`, s: `${parts.length > 1 ? parts.join('＋') + '。' : ''}管線沒有公開，${R.road ? '沿道路推定' : '用直線估'}`, c: '推定' }, waterFact(PRIMARY)];
+  const F = [P?.milk && MILK, fw, H && cupFact(), shareFact(PRIMARY), R.all >= .3 && { v: `約 ${kmStr(R.all)}`, t: `從${S.from || '取水的地方'}到${SEL.kind === 'plant' ? '淨水場' : HOMEW()}${pids.length > 1 ? `（走${plantName(PRIMARY)}這條）` : ''}`, s: `${parts.length > 1 ? parts.join('＋') + '。' : ''}${R.spec ? '原水管照官方說明的路線量；送到' + HOMEW() + '的管線沒有公開，' : '管線沒有公開，'}${R.road ? '沿道路推定' : '用直線估'}`, c: '推定' }, waterFact(PRIMARY)];
   $('sumFacts').innerHTML = F.filter(Boolean).map(factHTML).join('');
   const src = Array.isArray(P?.src) ? P.src : /^https?:[^；\s]+$/.test(P?.src || '') ? ['產品頁', P.src] : null, nt = [P?.note && esc(P.note), drink && fw.x && esc(fw.x) + (fw.xu ? `（${extA(fw.xu[1], fw.xu[0])}）` : ''), src && `哪間工廠做的：${extA(src[1], src[0])}`].filter(Boolean);
   if (nt.length) { note.hidden = false; note.innerHTML = nt.join('<br>'); }
@@ -2146,7 +2174,7 @@ function stopInfo(s, i, pid) {
     o.name = /竹東圳/.test(s.title) ? '沿著灌溉水圳流過來' : /阿公店/.test(s.title) || tn ? '穿過山的引水路' : /第二淨水場轉送/.test(s.title) ? '先經過第二淨水場再轉送' : /澄清湖/.test(s.title) ? '把河水送進澄清湖的水管' : /潭頂/.test(s.title) ? '送去再處理一次' : '把水送到淨水場的水管';
     o.why = /竹東圳/.test(s.title) ? W.canal : /阿公店/.test(s.title) ? W['tunnel-agd'] : /烏山頭/.test(s.title) ? W['tunnel-wst'] : /甲仙/.test(s.title) ? W['tunnel-jx'] : W.conduit;
     const e5 = s.est || stepSegs(s, i)[0]?.properties.est;
-    if (/15 座隧道/.test(txt + s.title)) num('15', '座隧道', '引水路約 15 公里（水利署）'); else dist(km, e5 === 'road' ? '沿道路量，實際管線可能不同' : e5 === 'osm' ? '沿著地圖上的水圳、隧道量' : /竹東圳/.test(s.title) ? '沿著水圳量' : /東口/.test(s.title) ? '溪沿著河道量，隧道用直線量' : e5 === 'tunnel' ? '隧道用直線量' : '路線沒有公開，用示意線量');
+    if (/15 座隧道/.test(txt + s.title)) num('15', '座隧道', '引水路約 15 公里（水利署）'); else dist(km, e5 === 'spec' ? '沿官方說明的道路量' : e5 === 'road' ? '沿道路量，實際管線可能不同' : e5 === 'osm' ? '沿著地圖上的水圳、隧道量' : /竹東圳/.test(s.title) ? '沿著水圳量' : /東口/.test(s.title) ? '溪沿著河道量，隧道用直線量' : e5 === 'tunnel' ? '隧道用直線量' : '路線沒有公開，用示意線量');
     if (/東口/.test(s.title)) { o.name = '順著溪走一段，再穿過山'; } else if (/士林/.test(s.title)) o.name = '穿過山的引水路'; else if (/田美/.test(s.title)) o.name = '把溪水引進水庫的水路'; else if (/南幹線/.test(s.title)) o.name = '沿著灌溉水圳流過來'; else if (/石門大圳/.test(s.title)) o.name = '把水送到淨水場的水路';
     o.was = s.title.replace(/（示意）/, ''); o.c = /竹東圳/.test(s.title) ? '官方資料' : ['road', 'osm', 'canal', 'dem'].includes(e5) ? '推定' : '示意';
   } else if (s.k === 'reservoir') {
@@ -2178,6 +2206,7 @@ function stopInfo(s, i, pid) {
     o.name = o.shop ? '送進店裡' : SEL?.kind === 'plant' ? '送進每一戶的水龍頭' : fac ? '送進工廠' : '流進你家水龍頭'; o.was = fac ? (SEL.drink || afterColon(s.title).replace(/^送水到/, '')) : '配水管網'; o.why = o.shop ? (fwNow().k === '?' ? '自來水管把水送到街上，每家店從自己的水表接水。這家店有沒有再過濾，查不到公開資料。' : fwNow().t + '。泡成茶之前，這是最後一站。') : fac ? (fwNow().k === '?' ? W['supply-fac'] : fwNow().t + '。') : W.supply; o.c = '示意';
     if (toHomeKm(plant)) dist(toHomeKm(plant), `淨水場到${HOMEW()}的直線距離`); else num(String(SEL?.feats?.length || 0), '個村里', '由這座淨水場供水');
   }
+  if (s.tag && s.k !== 'catchment') { o.c = s.k === 'conduit' && !['road', 'spec'].includes(s.est) && s.tag !== '官方資料' ? '示意' : s.tag; if (s.text) o.why = s.k === 'supply' ? o.why : s.text; if (s.src) o.src = s.src; if (s.k === 'intake' && n && ['well', 'spring', 'fuliu', 'sea'].includes(n.kind)) { o.ic = n.kind === 'fuliu' ? 'fuliu' : n.kind === 'sea' ? 'river' : 'well'; o.name = { well: '從地底下抽的水', spring: '從地裡湧出來的水', fuliu: '從河床底下抽的水', sea: '從海裡抽的水' }[n.kind]; } }
   if (o.was === o.name) o.was = '';
   return o;
 }
@@ -2341,44 +2370,43 @@ function goRegion(rg) {
   if (PN !== 'home') return; setView('home');
   const cs = REGIONS[rg].counties; $('selCounty').value = cs.length === 1 && TOWN[cs[0]] ? cs[0] : ''; fillTowns(); syncDemoBtn();
 }
+const RG_LBL = { kl: [121.86, 25.24], tp: [121.55, 25.1], nt: [121.72, 24.9], ty: [121.2, 24.97], hc: [121.13, 24.7], ph: [119.6, 23.38], km: [120.02, 24.62], lc: [120.42, 25.2] };   // 擠在一起的、離太遠的挪開一點
+const RG_FAR = { km: '在地圖左邊海外', lc: '在地圖上方海外' };
 function buildBadges() {
   BADGES.forEach(b => b.m.remove()); BADGES = [];
   for (const rg of RG_ORDER()) {
-    const w = rgWord(rg), n = rgCount(rg), el = document.createElement('button'), dot = document.createElement('button');
-    el.type = dot.type = 'button'; el.className = 'rgbadge'; dot.className = 'rgdot';
-    el.style.setProperty('--c', RG_COL[rg][1]); dot.style.setProperty('--c', RG_COL[rg][1]);
-    el.innerHTML = `<b><i class="rgc"></i>${esc(REGIONS[rg].name)}<span class="rb-go">看這區 →</span></b><span class="rb-src">${esc(RG_DRINK[rg])}</span><span class="rb-st" title="${esc(w.tip)}"><i style="background:${w.col}"></i><span>${esc(w.a)}${w.a && w.f ? '<span class="rb-c">，</span>' : ''}<span class="rb-f">${esc(w.f)}</span></span></span>`;
-    el.setAttribute('aria-label', `${REGIONS[rg].name}：${RG_DRINK[rg]}，${w.t}。點一下放大`);
-    dot.textContent = n; dot.setAttribute('aria-label', `${REGIONS[rg].name}有 ${n} 處淨水場、水庫和取水口，點一下放大`); dot.title = `${n} 處淨水場、水庫和取水口`;
-    el.onclick = dot.onclick = e => { e.stopPropagation(); goRegion(rg); };
-    for (const [m, at, anchor] of [[el, BADGE_AT[rg], 'left'], [dot, RG_DOT[rg], 'center']]) BADGES.push({ rg, el: m, m: new maplibregl.Marker({ element: m, anchor }).setLngLat(at).addTo(map) });
+    const w = rgWord(rg), el = document.createElement('button'); el.type = 'button'; el.className = 'rgpill' + (RG_FAR[rg] ? ' far' : '');
+    el.style.setProperty('--c', RG_COL[rg][1]); el.innerHTML = `<b>${esc(REGIONS[rg].name)}</b><span>${esc(RG_DRINK[rg])}</span>`; el.dataset.rg = rg;
+    el.setAttribute('aria-label', `${REGIONS[rg].name}：${RG_DRINK[rg]}${w.t ? '，' + w.t : ''}。點一下放大${RG_FAR[rg] ? '（實際位置' + RG_FAR[rg] + '）' : ''}`);
+    el.onclick = e => { e.stopPropagation(); goRegion(rg); };
+    BADGES.push({ rg, el, m: new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(RG_LBL[rg] || RG_DOT[rg]).addTo(map) });
   }
   buildPins(); syncBadges(); document.body.classList.toggle('over', OVER());
 }
 let OV = null;
 function syncOver() {
   const o = OVER();   // 縮到太小時小卡會互相蓋住，只留圓點
-  document.body.classList.toggle('over', o); document.body.classList.toggle('tight', o && map.project(BADGE_AT.kh).y - map.project(BADGE_AT.tn).y < (innerWidth <= 860 && innerHeight <= 700 ? 40 : 56));
+  document.body.classList.toggle('over', o); document.body.classList.toggle('tight', o && map.project([121, 24]).y - map.project([121, 25]).y < 130);
   if (o === OV) return; OV = o; syncBadges(); paintFocus();
 }
 function syncDemoBtn() { const b = $('demoGo'), d = DEMO[REGION]; if (!b || !d) return; b.textContent = `先看範例：${d[0]}${d[1]}`; b.hidden = !!SEL; b.onclick = () => { const s = $('selCounty'); s.value = d[0]; fillTowns(); $('selTown').value = d[1]; $('selTown').onchange(); }; }
 
 /* ---------- 常駐圖例：跟著目前畫面換內容 ---------- */
 const LG = {
-  dot: ['<circle cx="9" cy="9" r="8" fill="#7454a1"/><text x="9" y="12.200" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">12</text>', '這區有幾處淨水場、水庫'],
-  lamp: ['<circle cx="9" cy="9" r="5" fill="#3f8f4f"/>', '最近一次供水燈號'],
-  river: ['<path d="M1 11c4-6 6 3 16-4" fill="none" stroke="#4fa6bb" stroke-width="2.600" stroke-linecap="round"/>', '河川'],
-  res: ['<circle cx="9" cy="9" r="7.500" fill="#fffcf3" stroke="#1f5f86" stroke-width="1.300"/><path d="M2.300 7.500h13.400a6.900 6.900 0 0 1-13.400 0Z" fill="#5aa7c4"/>', '水庫（水位＝蓄水率）'],
-  plant: ['<rect x="1.500" y="2.500" width="15" height="13" rx="2.500" fill="#fffcf3" stroke="#263c35" stroke-width="1.200"/><path d="M4 5.500h4v7H4ZM10 5.500h4v7h-4Z" fill="#86c6cc" stroke="#51706f" stroke-width=".600"/>', '淨水場'],
-  intake: ['<rect x="1" y="4" width="16" height="10" rx="2" fill="#e8e2d3" stroke="#263c35" stroke-width="1.100"/><path d="M4.500 6v6M7.500 6v6M10.500 6v6M13.500 6v6" stroke="#5b8f96" stroke-width="1.600"/>', '取水的堰'],
-  path: ['<path d="M1 11c4-6 6 3 16-4" fill="none" stroke="#2f8ea0" stroke-width="3.400" stroke-linecap="round"/>', '你的水走的河段'],
-  pipe: ['<path d="M1 9h16" stroke="#4a6f8f" stroke-width="2.400" stroke-dasharray="4 2.500"/>', '管線（推定）'],
-  home: ['<rect x="1.500" y="3" width="15" height="12" rx="2" fill="#fbf0b8" stroke="#c9a018" stroke-width="1.800"/>', '你選的地方']
+  dot: ['<rect x="1.5" y="4" width="15" height="10" rx="2" fill="#fcfbf8" stroke="#1d1d1b" stroke-opacity=".28" stroke-width="1"/><circle cx="5.5" cy="9" r="2.2" fill="#0f5c78"/>', '點縣市名看水源'],
+  lamp: ['<circle cx="9" cy="9" r="4.5" fill="#387a52"/>', '供水燈號'],
+  river: ['<path d="M1 11c4-6 6 3 16-4" fill="none" stroke="#1a6d8a" stroke-width="2.2" stroke-linecap="round"/>', '河川'],
+  res: ['<circle cx="9" cy="9" r="6.8" fill="#f6f4ee" stroke="#0f5c78" stroke-width="1.3"/><path d="M2.6 8h12.8a6.4 6.4 0 0 1-12.8 0Z" fill="#1e7594"/>', '水庫（水位＝蓄水率）'],
+  plant: ['<circle cx="9" cy="9" r="5.2" fill="#0f5c78"/><circle cx="9" cy="9" r="1.8" fill="#fcfbf8"/>', '淨水場'],
+  intake: ['<rect x="2" y="6" width="14" height="6" rx="1.5" fill="#1b3946"/><path d="M6.5 7.5v3M11.5 7.5v3" stroke="#8cc7db" stroke-width="1.6"/>', '攔河堰'],
+  path: ['<path d="M1 11c4-6 6 3 16-4" fill="none" stroke="#0f5c78" stroke-width="3" stroke-linecap="round"/>', '你的水路'],
+  pipe: ['<path d="M1 9h16" stroke="#355c73" stroke-width="2.2" stroke-dasharray="4 2.5"/>', '管線（推定）'],
+  home: ['<rect x="2" y="3.5" width="14" height="11" rx="1.5" fill="#e8c85e" fill-opacity=".35" stroke="#9e7914" stroke-width="1.5"/>', '所選區域']
 };
 let LGK = '';
 function syncLegend() {
   const el = $('lgItems'); if (!el) return; const fac = SEL && (SEL.kind === 'fac' || SEL.drink);
-  const ks = OVER() ? ['dot', 'lamp', 'river'] : SEL ? ['path', 'pipe', 'plant', 'res', 'home'] : ['river', 'res', 'plant', 'intake'], key = ks.join() + (fac ? 'f' : ''); if (key === LGK) return; LGK = key;
+  const ks = OVER() ? ['dot', 'river'] : SEL ? ['path', 'pipe', 'plant', 'res', 'home'] : ['river', 'res', 'plant', 'intake'], key = ks.join() + (fac ? 'f' : ''); if (key === LGK) return; LGK = key;
   el.innerHTML = ks.map(k => `<span><svg viewBox="0 0 18 18" aria-hidden="true">${LG[k][0]}</svg>${esc(fac && k === 'home' ? '工廠所在的村里' : fac && k === 'path' ? '水走的河段' : LG[k][1])}</span>`).join('');
 }
 
@@ -2404,7 +2432,7 @@ let FIDX = null, FHIT = [], FCUR = -1;
 const fNorm = s => String(s || '').replace(/台/g, '臺').replace(/[\s・（）()]/g, '').toLowerCase();
 function findIndex() {
   if (FIDX) return FIDX; const L = [], add = (t, k, w, keys, go, sub) => L.push({ t, k, w, keys: keys.map(fNorm), go, sub });
-  for (const c of Object.values(REGIONS).flatMap(r => r.counties)) for (const t in TOWN[c] || {}) {
+  for (const c of RG_ORDER().flatMap(k => REGIONS[k].counties)) for (const t in TOWN[c] || {}) {
     add(`${c}${t}`, '地方', 0, [c + t, c.replace(/[市縣]$/, '') + t, t], () => pickPlace(c, t));
     for (const f of TOWN[c][t]) { const p = f.properties; add(`${c}${t}${p.v}`, '地方', 3, [p.v, t + p.v, c + t + p.v, c.replace(/[市縣]$/, '') + t + p.v], () => selectVillage(p.code)); }
   }
@@ -2415,7 +2443,7 @@ function findIndex() {
   }
   for (const n of SHOP().more) add(n, '手搖飲', 0, [n], () => openShop('ot', '', n), '下一步選在哪裡買的');
   for (const f of allFactories()) add(f.name, '工廠', 2, [f.name, f.maker || ''], f.go, f.sub);
-  for (const n of D.nodes.features.map(f => f.properties)) if (!String(n.kind).startsWith('desal')) add(n.name.replace(/（.*?）/g, ''), KIND[n.kind] || '設施', 2, [n.name], () => { openNode(n.id); if (map) { flyPt([n.lon, n.lat], 12.6, mapPad(true), reduceMotion ? 0 : 1400, TOP); ripple([n.lon, n.lat]); } }, REGIONS[rgOf(n)]?.name);
+  for (const n of D.nodes.features.map(f => f.properties)) if (!n.dup && !String(n.kind).startsWith('desal')) add(n.name.replace(/（.*?）/g, ''), KIND[n.kind] || '設施', 2, [n.name], () => { openNode(n.id); if (map) { flyPt([n.lon, n.lat], 12.6, mapPad(true), reduceMotion ? 0 : 1400, TOP); ripple([n.lon, n.lat]); } }, REGIONS[rgOf(n)]?.name);
   return (FIDX = L);
 }
 function pickPlace(c, t) { if (PN !== 'home') showPanel('home'); $('selCounty').value = c; fillTowns(); $('selTown').value = t; $('selTown').onchange(); }
@@ -2535,7 +2563,7 @@ function brandPanel(c) {
   el.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => F[+b.dataset.fi].go());
 }
 function shopPanel(s, name, item) {
-  const el = $('shopPanel'), cty = Object.values(REGIONS).flatMap(r => r.counties).filter(c => TOWN[c]);
+  const el = $('shopPanel'), cty = RG_ORDER().flatMap(k => REGIONS[k].counties).filter(c => TOWN[c]);
   CUPSEL = { k: s.k, n: name || s.n, i: item || '' };
   const other = s.k === 'ot', c0 = SEL?.county || $('selCounty').value || '', t0 = SEL?.town || $('selTown').value || '';
   el.innerHTML = `<div class="sub" id="shopTtl"></div><p class="fine">手搖飲在店裡現泡，所以水要看你買的那家店，不看總公司。</p>`
@@ -2591,7 +2619,7 @@ function waterIds() {   // 這條水路會用到的水庫；河水為主的，�
   if (REGION === 'kh') return A.steps.some(s => s.k === 'support') ? ['r-30503'] : [];
   return ['twc3-1', 'twc3-2', 'twc3-3'].includes(PRIMARY) ? ['r-10405', 'r-10401'] : [];
 }
-const ovStat = w => `<span class="wst"><i style="background:${w.col}"></i>${esc(w.a || '')}</span>`;
+const ovStat = w => `<span class="wst"><i style="background:${w.col}"></i>${esc(w.a || '沒有整理通報')}</span>`;
 function renderCards() {
   const box = $('resBody'); if (!box) return; const wra = '<a href="https://www.wra.gov.tw/" target="_blank" rel="noopener">今天的狀況看水利署 ↗</a>';
   if (OVER() || (SEL && SEL.sea)) {
@@ -2710,13 +2738,109 @@ function buildPhone() {
   $('menuLegend').onclick = () => $('legendBtn').click();
   $('brandBtn').onclick = () => { if (!$('info').hidden) closeInfo(); if (PN !== 'home') showPanel('home'); if (PVIEW !== 'start') { if (SEL) { LAST = { name: selName(SEL), go: reSel(SEL) }; clearSel(); } setView('start'); } resetPad(); twView(reduceMotion ? 0 : 1200); };
   $('walkBtn').onclick = () => goStep(0, 'tap');
-  const bad = RG_ORDER().filter(rg => rgWord(rg).a !== '沒有限水'), sr = $('statRow');
-  sr.innerHTML = `<i style="background:${bad.length ? rgWord(bad[0]).col : rgWord(RG_ORDER()[0]).col}"></i><span>${bad.length ? esc(bad.map(rg => `${REGIONS[rg].name}${rgWord(rg).a}`).join('、')) : '四個地方都沒有限水'}</span><em>看水情</em>`; sr.onclick = () => showPanel('water');
+  const known = RG_ORDER().filter(rg => rgWord(rg).a), bad = known.filter(rg => rgWord(rg).a !== '沒有限水'), sr = $('statRow');
+  sr.innerHTML = `<i style="background:${bad.length ? rgWord(bad[0]).col : rgWord(known[0]).col}"></i><span>${bad.length ? esc(bad.map(rg => `${REGIONS[rg].name}${rgWord(rg).a}`).join('、')) : `有資料的 ${known.length} 個地方都沒有限水`}</span><em>看水情</em>`; sr.onclick = () => showPanel('water');
   let x0 = null, y0 = 0; const js = $('jSteps');
   js.addEventListener('touchstart', e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
   js.addEventListener('touchend', e => { if (x0 == null || !WALK || FOCUS == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null; if (Math.abs(dx) < 48 || Math.abs(dy) > 60) return; const k = FOCUS + (dx < 0 ? 1 : -1); if (k >= 0 && k < A.steps.length) goStep(k, 'tap'); }, { passive: true });
 }
 
+
+/* ================= 12-25：全台 22 縣市 =================
+   新增的 16 區由 skill/tea-water-map-county 的 build.py 產生：tw/r/<rg>.json 一開站載；tw/r/<rg>_d.json（村里界、支流、道路、樹）點進那一區才載 */
+const DET = {}, OLD_RG = ['hc', 'ml', 'tn', 'kh'];
+function expandRg(R) {   // 精簡格式 → 和舊四區一樣的圖徵
+  if (!R?.vx) return;
+  const rg = R.region; R.vill = FC(); R.code0 = {};
+  for (const [c, t, conf, note, plants, vs, code] of R.vx) for (const [k, v, lon, lat] of vs) R.vill.features.push({ type: 'Feature', properties: { c, t, v, code: code + k, plants, conf, note, lon, lat, rg }, geometry: { type: 'Point', coordinates: [lon, lat] } });   // 村里界還沒載：先用中心點頂著
+  for (const f of R.towns.features) f.properties.rg = rg;
+  RG_COL[rg] = R.col; RG_DOT[rg] = R.dot; RG_DRINK[rg] = R.line; DEMO[rg] = R.demo;
+  if (D.plain) Object.assign(D.plain.src ||= {}, R.src);
+  (D.icatch ||= FC()).features.push(...(R.icatch?.features || []));
+}
+const hasPoly = f => !!f.geometry && f.geometry.type !== 'Point', villFC = () => FC(D.vill.features.filter(hasPoly));
+const unenc = a => { let x = a[0], y = a[1]; const co = [[x / 1e5, y / 1e5]]; for (let i = 2; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; co.push([x / 1e5, y / 1e5]); } return co; };
+function topoGeoms(t) {   // TopoJSON 解碼（村里界）
+  const { scale: k, translate: b } = t.transform || { scale: [1, 1], translate: [0, 0] };
+  const arcs = t.arcs.map(a => { let x = 0, y = 0; return a.map(p => { x += p[0]; y += p[1]; return [+(x * k[0] + b[0]).toFixed(5), +(y * k[1] + b[1]).toFixed(5)]; }); });
+  const ring = ids => { const o = []; for (const i of ids) { const a = i < 0 ? arcs[~i].slice().reverse() : arcs[i]; o.push(...(o.length ? a.slice(1) : a)); } return o; };
+  const m = new Map(); for (const g of t.objects.x.geometries) if (g.type) m.set(g.properties.i, g.type === 'Polygon' ? { type: 'Polygon', coordinates: g.arcs.map(ring) } : { type: 'MultiPolygon', coordinates: g.arcs.map(p => p.map(ring)) });
+  return m;
+}
+const BV = { trees: [], rivers: null, t: 0 };
+function pushBase() {   // 幾個地區連著載時只重畫一次
+  clearTimeout(BV.t); BV.t = setTimeout(() => { if (!MAP_READY) return; map.getSource('rivers').setData(D.rivers); map.getSource('trees').setData(FC(BV.trees)); map.getSource('vill').setData(villFC()); }, 60);
+}
+const treeF = (x, y, k, z, s) => ({ type: 'Feature', properties: { k, z: z / 10, s: s / 100 }, geometry: { type: 'Point', coordinates: [x / 1e5, y / 1e5] } });
+function loadDetail(rg) {
+  if (OLD_RG.includes(rg)) {
+    return DET.old ||= (async () => {
+      const get = async u => { try { const r = await fetch(u); return r.ok ? r.json() : null; } catch (e) { return null; } };
+      const [trees, st] = await Promise.all([get('tw/trees.json'), get('tw/streams.geojson'), ...OLD_RG.map(loadRoads)]);
+      if (st) D.rivers.features.push(...st.features); if (trees) BV.trees.push(...trees.d.map(a => treeF(...a))); pushBase();
+    })();
+  }
+  return DET[rg] ||= (async () => {
+    let j; try { const r = await fetch(`tw/r/${rg}_d.json`); if (!r.ok) throw new Error(r.status); j = await r.json(); } catch (e) { DET[rg] = null; return; }
+    if (j.v) { const g = topoGeoms(j.v); for (const f of D[rg].vill.features) f.geometry = g.get(f.properties.code) || f.geometry; }
+    D.rivers.features.push(...(j.r2 || []).map(([n, a]) => ({ type: 'Feature', properties: { name: n, rank: 2, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })), ...(j.r3 || []).map(a => ({ type: 'Feature', properties: { name: '', rank: 3, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
+    const T = j.trees || []; for (let i = 0; i < T.length; i += 5) BV.trees.push(treeF(T[i], T[i + 1], T[i + 2], T[i + 3], T[i + 4]));
+    pushBase();
+    if (SEL && MAP_READY && SEL.feats.some(f => rgOf(f.properties) === rg)) paintPlace();
+    return j;
+  })();
+}
+function paintPlace() {   // 村里界晚到：把「你選的地方」補畫上去
+  if (SEL.kind === 'plant') return;
+  const fs = map.getSource('supply')._data?.features, by = new Map(SEL.feats.map(f => [f.properties.code, f]));
+  map.getSource('supply').setData(FC(SEL.feats.filter(hasPoly).map(f => ({ type: 'Feature', properties: { pidx: 0, d: 0, multi: 1, home: 1 }, geometry: f.geometry }))));
+  if (SEL.kind === 'vill') map.getSource('homering').setData(FC([...by.values()].filter(hasPoly).map(f => ({ type: 'Feature', properties: {}, geometry: f.geometry }))));
+}
+/* 圖磚：z6–9 一張一檔；z10、z11 五張打包成一檔。清單裡沒有的（海上）直接當空的，不發請求 */
+const TILES = { has: null, pk: new Map() };
+function initTiles() {
+  const T = D.tiles || { low: [], pack: [], dem: [] }; TILES.has = { b: new Set(T.low), p: new Set(T.pack), d: new Set(T.dem) }; const v = '?v=' + (D.tb?.version || 1);
+  const bin = async u => { const r = await fetch(u); if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); };
+  const pack = k => { let p = TILES.pk.get(k); if (!p) { p = fetch(`tw/base/p/${k}.json${v}`).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.json(); }).then(j => new Map(Object.entries(j).map(([id, s]) => [id, Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer]))); p.catch(() => TILES.pk.delete(k)); TILES.pk.set(k, p); if (TILES.pk.size > 40) TILES.pk.delete(TILES.pk.keys().next().value); } return p; };
+  maplibregl.addProtocol('twt', async q => {
+    const [, kind, z, x, y] = /^twt:\/\/(\w)\/(\d+)\/(\d+)\/(\d+)/.exec(q.url), id = `${z}/${x}/${y}`, none = () => { const e = new Error('no tile'); e.status = 404; throw e; };
+    if (kind === 'd') return TILES.has.d.has(id) ? { data: await bin(`tw/dem/${id}.png${v}`) } : none();
+    if (+z < 10) return TILES.has.b.has(id) ? { data: await bin(`tw/base/${id}.jpg${v}`) } : none();
+    const k = +z === 10 ? `${x}_${y}` : `${x >> 1}_${y >> 1}`; if (!TILES.has.p.has(k)) none();
+    const t = (await pack(k)).get(id); if (!t) none(); return { data: t.slice(0) };
+  });
+}
+/* 路網：用淨水場和目的地所在的地區（可能跨縣市） */
+const CTY_RG = new Map();
+function rgOfPt(p) {
+  const k = p[0].toFixed(3) + p[1].toFixed(3); if (CTY_RG.has(k)) return CTY_RG.get(k);
+  const c = D.counties.features.find(f => inGeom(p, f.geometry)), rg = c ? countyRg(c.properties.name) : null; CTY_RG.set(k, rg); return rg;
+}
+const roadsOf = rg => OLD_RG.includes(rg) ? loadRoads(rg) : (ROADS[rg] ||= loadDetail(rg).then(j => {
+  const L = (j?.roads || []).map(a => ({ r: a[0], co: unenc(a.slice(1)) })); addRoads(L); return L;
+}));
+
+/* ================= 12-25 下午：找準位置 =================
+   合併成一筆的小淨水場、水井，每一處都用台水公開的官方座標標成小圓點；選了淨水場，屬於它的點會變大、出現名字 */
+function addSubs(R) {
+  if (!R?.subs) return; const F = (D.subs ||= FC()).features;
+  for (const [n, lon, lat, raw, pid] of R.subs) F.push({ type: 'Feature', properties: { id: F.length, n, raw, pid, k: /井/.test(n + raw) && !/溪|水庫|海水/.test(raw) ? 'well' : 'plant', rg: R.region }, geometry: { type: 'Point', coordinates: [lon, lat] } });
+}
+const subsOf = pid => (D.subs?.features || []).filter(f => f.properties.pid === pid);
+function supplyPt(pid) {   // 合併場：用離你最近的那一座當起點，不用代表點
+  const n = NODE.get(pid); if (!n) return null; const L = subsOf(pid), c = SEL && SEL.kind !== 'plant' && SEL.feats?.length ? destPt(pid) : null; if (!L.length || !c) return [n.lon, n.lat, ''];
+  let b = null; for (const f of L) { const d = distM(f.geometry.coordinates, c); if (!b || d < b.d) b = { d, f }; } return b.d < distM([n.lon, n.lat], c) ? [...b.f.geometry.coordinates, b.f.properties.n] : [n.lon, n.lat, ''];
+}
+function paintSubs() {
+  if (!MAP_READY || !map.getLayer('subs-on')) return; const on = PRIMARY && SEL ? PRIMARY : ''; map.setFilter('subs-on', ['==', ['get', 'pid'], on]); map.setFilter('subs-lbl', ['==', ['get', 'pid'], on]);
+}
+function openSub(i) {
+  const f = D.subs.features[i]; if (!f) return; const p = f.properties, n = NODE.get(p.pid);
+  openInfo(p.k === 'well' ? '水井' : '小淨水場', p.n, dl([['水從哪裡來', esc(p.raw || '官方沒有寫')], ['位置', '台水公開的官方座標']]) + (n ? `<p>這裡和附近幾處一起，在地圖上合併成「${esc(n.name)}」。</p><p class="act"><button class="btn sm" type="button" data-plant="${esc(p.pid)}">看它供水到哪裡</button></p>` : '') + `<p class="fine">資料：${extA('https://data.gov.tw/dataset/36602', '台水 供水轄區資訊')}</p>`);
+}
+// 分層 3D 地圖：帶著現在看的縣市、鄉鎮和淨水場過去
+function layerHref() { const t = SEL?.town || '', p = SEL && PRIMARY || ''; return 'layers/index.html?rg=' + REGION + (t ? '&town=' + encodeURIComponent(t) : '') + (p ? '&plant=' + encodeURIComponent(p) : ''); }
+for (const ev of ['pointerdown', 'focusin', 'click']) document.addEventListener(ev, e => { const a = e.target.closest?.('a[href^="layers/"]'); if (a) a.setAttribute('href', layerHref()); }, true);
 
 /* ================= 12-24：水實際走的路、四區同一套地表、園區的水 ================= */
 /* ---------- 併進新的水路、取水口、集水範圍、工廠座標 ---------- */
@@ -2735,17 +2859,20 @@ function mergeFlow() {
   for (const f of D.facAll?.features || []) { const x = Fl.fac[f.properties.id]; if (!x) continue; f.geometry = { type: 'Point', coordinates: [x[0], x[1]] }; f.properties.loc = x[2] === 1 ? '環境部列管事業的座標' : '同一條路的鄰近門牌（推定）'; f.properties.locOk = 1; }
 }
 /* ---------- 沿道路找路：管線多半埋在路面下，用主要道路的最短路推定 ---------- */
-const ROADS = {}, NETS = {}, NET_OF = { hc: 'n', ml: 'n', tn: 's', kh: 's' };
+const ROADS = {}, NETS = {};
 const loadRoads = rg => (ROADS[rg] ||= fetch(`tw/roads_${rg}.json`).then(r => (r.ok ? r.json() : null)).then(j => {
   const L = (j?.d || []).map(a => { let x = a[1], y = a[2]; const co = [[x / 1e5, y / 1e5]]; for (let i = 3; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; co.push([x / 1e5, y / 1e5]); } return { r: a[0], co }; });
-  loadRoads.all = [...(loadRoads.all || []), ...L];
-  clearTimeout(loadRoads.t); loadRoads.t = setTimeout(() => { if (!MAP_READY) return; const by = {}; for (const e of loadRoads.all) (by[e.r] ||= []).push(e.co); map.getSource('roads').setData(FC(Object.entries(by).map(([r, c]) => ({ type: 'Feature', properties: { r: +r }, geometry: { type: 'MultiLineString', coordinates: c } })))); }, 60);
+  addRoads(L);
   return L;
 }).catch(() => []));
+function addRoads(L) {
+  loadRoads.all = [...(loadRoads.all || []), ...L];
+  clearTimeout(loadRoads.t); loadRoads.t = setTimeout(() => { if (!MAP_READY) return; const by = {}; for (const e of loadRoads.all) (by[e.r] ||= []).push(e.co); map.getSource('roads').setData(FC(Object.entries(by).map(([r, c]) => ({ type: 'Feature', properties: { r: +r }, geometry: { type: 'MultiLineString', coordinates: c } })))); }, 60);
+}
 const kmLen = c => { let s = 0; for (let i = 1; i < c.length; i++) s += distM(c[i - 1], c[i]); return s; };
-function netOf(z) {   // 北（新竹＋苗栗）、南（臺南＋高雄）各一張路網
+function netOf(z) {   // z：地區代號用 + 連起來（跨縣市的管線要兩邊的路）
   const N = (NETS[z] ||= {}); if (N.g || N.p) return N;
-  N.p = Promise.all(Object.keys(NET_OF).filter(k => NET_OF[k] === z).map(loadRoads)).then(A => {
+  N.p = Promise.all(z.split('+').map(roadsOf)).then(A => {
     const key = p => Math.round(p[0] * 1e5) + ',' + Math.round(p[1] * 1e5), adj = new Map(), E = [], seen = new Set(), W = { 1: 3, 2: .9, 3: 1, 4: 1.12 };
     for (const e of A.flat()) {
       const a = key(e.co[0]), b = key(e.co[e.co.length - 1]), id = a + b + e.co.length; if (seen.has(id)) continue; seen.add(id);
@@ -2756,7 +2883,7 @@ function netOf(z) {   // 北（新竹＋苗栗）、南（臺南＋高雄）各�
   return N;
 }
 function roadPath(p, q, later) {
-  const z = p[1] > 24 ? 'n' : 's', N = netOf(z); if (!N.g) { N.p.then(later); return null; }
+  const z = [...new Set([rgOfPt(p), rgOfPt(q)])].filter(Boolean).sort().join('+') || REGION, N = netOf(z); if (!N.g) { N.p.then(later); return null; }
   const near = pt => { let best = null; for (let i = 0; i < N.E.length; i++) { const c = N.E[i].co; if (Math.abs(c[0][0] - pt[0]) + Math.abs(c[0][1] - pt[1]) > .12) continue; for (let j = 0; j < c.length; j++) { const d = (c[j][0] - pt[0]) ** 2 * .84 + (c[j][1] - pt[1]) ** 2; if (!best || d < best.d) best = { d, i, j }; } } return best; };
   const s = near(p), t = near(q); if (!s || !t) return null;
   const cut = (e, j, end) => (end ? e.co.slice(j) : e.co.slice(0, j + 1).reverse()), Es = N.E[s.i], Et = N.E[t.i];
@@ -2792,7 +2919,7 @@ function openPen2(F, fly) {
   if (fly && F.lon != null) { flyPt([F.lon, F.lat], 13, mapPad(true), reduceMotion ? 0 : 1300, { pitch: 40 }); ripple([F.lon, F.lat]); }
 }
 /* ---------- 園區的水：淨水場 → 園區 → 廠內循環 → 污水廠 → 河或再生水 ---------- */
-const PKS = { on: null, flows: [], marks: [], busy: false }, PK_C = { raw: '#5b8f7a', tap: '#2b84d6', waste: '#8a6a4f', out: '#8a6a4f', reuse: '#7a4fb5', plan: '#a48bc9' };
+const PKS = { on: null, flows: [], marks: [], busy: false }, PK_C = { raw: '#467a73', tap: '#0f5c78', waste: '#875e2b', out: '#875e2b', reuse: '#2b7a68', plan: '#6e9c8f' };
 const PK_N = { raw: '原水', tap: '自來水', waste: '用過的水', out: '處理後放流', reuse: '再生水', plan: '還沒完工' }, PK_RO = { plant: '淨水場', park: '園區', ww: '污水廠', rw: '再生水廠', weir: '取水站', res: '水庫' };
 function buildParks() {   // 「園區的水」這個入口裡的清單，依地方分組
   const box = $('pkList'); if (!box || !D.pk) return;

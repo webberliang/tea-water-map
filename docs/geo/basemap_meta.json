@@ -1,0 +1,32 @@
+{
+ "bounds": [
+  120.84961,
+  24.44715,
+  121.4209,
+  25.00597
+ ],
+ "minzoom": 7,
+ "maxzoom": 12,
+ "tileSize": 512,
+ "tiles": 86,
+ "version": 7,
+ "edge": {
+  "land": "#f3f3f2",
+  "sea": "#dfe8eb"
+ },
+ "method": "土地覆蓋依國土測繪中心國土利用現況調查（森林、農業、建築、交通、水利等 9 大類）上色，Blender 3.6 算地形明暗；樹、街區外框與道路是網頁上的向量圖層（trees.json、urban／roads.geojson）",
+ "source": [
+  {
+   "name": "國土測繪中心 國土利用現況調查成果（WMS LUIMAP01–09）",
+   "url": "https://wms.nlsc.gov.tw/wms"
+  },
+  {
+   "name": "內政部 20 公尺網格數值地形模型（2026 年版）",
+   "url": "https://data.gov.tw/dataset/178729"
+  },
+  {
+   "name": "© OpenStreetMap 貢獻者（住宅／商業／工業用地、道路）",
+   "url": "https://www.openstreetmap.org/copyright"
+  }
+ ]
+}
