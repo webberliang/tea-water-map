@@ -94,8 +94,39 @@ const S = {
   layerTxt: [],
   layerAdded: false,
   savedTerrain: null,
+  savedVis: null,
   loadTok: 0
 };
+
+const QUIET_2D_LAYERS = [
+  'nodes-main', 'nodes-desal', 'node-lbl', 'node-lbl2',
+  'subs', 'subs-on', 'subs-lbl',
+  'drinks', 'drinks-lbl',
+  'fl-pts-hist', 'fl-pts-fuliu', 'fl-lbl-hist', 'fl-lbl-fuliu',
+  'support-lbl', 'building-lbl', 'town-lbl'
+];
+function setQuiet2D(map, quiet) {
+  if (!map) return;
+  if (quiet) {
+    if (!S.savedVis) {
+      S.savedVis = new Map();
+      for (const id of QUIET_2D_LAYERS) {
+        if (map.getLayer(id)) S.savedVis.set(id, map.getLayoutProperty(id, 'visibility') || 'visible');
+      }
+    }
+    for (const id of QUIET_2D_LAYERS) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none');
+    }
+  } else {
+    if (S.savedVis) {
+      for (const [id, vis] of S.savedVis.entries()) {
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', vis);
+      }
+      S.savedVis = null;
+    }
+    window.__tea?.applyToggles?.();
+  }
+}
 
 /* ---------- 精確 Web Mercator 座標轉換（與原 MapLibre 地圖 100% 對齊） ---------- */
 function llToLocal(lon, lat) {
@@ -395,7 +426,9 @@ function addLabel(layer, lon, lat, upM, html, cls, accent, whenFn, sel) {
   el.innerHTML = html;
   host.appendChild(el);
   const [lx, lz] = llToLocal(lon, lat);
-  const o = { el, layer, lx, lz, baseY: (layer === 4 ? 0 : localY(lon, lat)) + upM, when: whenFn, sel: !!sel };
+  const kind = cls.includes('l3-lb-layer') ? 'layer' : 'pt';
+  const main = cls.includes('l3-lb-main');
+  const o = { el, layer, kind, main, lx, lz, baseY: (layer === 4 ? 0 : localY(lon, lat)) + upM, when: whenFn, sel: !!sel, w: 0, h: 0 };
   S.labels.push(o);
   return o;
 }
@@ -539,8 +572,8 @@ function buildScene(T3, D) {
     S.groups[4].add(m);
   }
 
-  // 五層側邊編號標籤（掛在該縣市最東側，方便對照 01–05）
-  const eastLon = S.box[2], midLat = (S.box[1] + S.box[3]) / 2;
+  // 五層側邊編號標籤（掛在該縣市東側肩線，避免緊貼視窗最右緣）
+  const eastLon = S.box[0] + (S.box[2] - S.box[0]) * 0.94, midLat = (S.box[1] + S.box[3]) / 2;
   LAYER_META.forEach((L, i) => {
     addLabel(i, eastLon, midLat, S.stepH * 0.08,
       `<i>${L.num}</i>${esc(L.n)}`, 'l3-lb-layer', L.c,
@@ -768,20 +801,67 @@ function createCustomLayer(T3) {
       S.renderer.resetState();
       S.renderer.render(S.scene, S.camera);
 
-      // 同步投影 3D DOM 標籤位置
+      // 同步投影 3D DOM 標籤位置（自動夾限於可視安全區＋避免彼此重疊）
       const canvas = window.__tea.map.getCanvas();
       const cw = canvas.clientWidth, ch = canvas.clientHeight;
+      const wide = cw > 860;
+      const dock = $('dock');
+      const minX = (dock && wide && !document.body.classList.contains('pn-closed'))
+        ? Math.min(cw * 0.44, dock.getBoundingClientRect().right + 14) : 14;
+      const maxRight = cw - (wide ? 64 : 14);
+      const minY = wide ? 72 : 66, maxY = ch - (wide ? 62 : 24);
       const v4 = new T3.Vector4();
+      const layerVis = [], ptVis = [];
+
       for (const lb of S.labels) {
-        const show = lb.when();
-        if (!show) { lb.el.hidden = true; continue; }
+        if (!lb.when()) { lb.el.hidden = true; continue; }
         v4.set(lb.lx, layerY(lb.layer) + lb.baseY, lb.lz, 1).applyMatrix4(S.camera.projectionMatrix);
         if (v4.w <= 0) { lb.el.hidden = true; continue; }
         const nx = v4.x / v4.w, ny = v4.y / v4.w;
-        if (nx < -1.05 || nx > 1.05 || ny < -1.05 || ny > 1.05) { lb.el.hidden = true; continue; }
-        const px = (nx * 0.5 + 0.5) * cw, py = (-ny * 0.5 + 0.5) * ch;
+        if (nx < -1.1 || nx > 1.15 || ny < -1.1 || ny > 1.1) { lb.el.hidden = true; continue; }
         lb.el.hidden = false;
-        lb.el.style.transform = `translate(${px.toFixed(1)}px,${py.toFixed(1)}px)`;
+        if (!lb.w) { lb.w = lb.el.offsetWidth || 86; lb.h = lb.el.offsetHeight || 24; }
+        const item = { lb, px: (nx * 0.5 + 0.5) * cw, py: (-ny * 0.5 + 0.5) * ch };
+        if (lb.kind === 'layer') layerVis.push(item); else ptVis.push(item);
+      }
+
+      const placed = [];
+      const pad = 5;
+      const hits = (x0, y0, w, h) => placed.some(r => x0 < r[2] + pad && x0 + w > r[0] - pad && y0 < r[3] + pad && y0 + h > r[1] - pad);
+
+      // 1) 右側 01–05 分層標籤：夾限於右側安全區，並由下而上保持等距不重疊
+      layerVis.sort((a, b) => a.lb.layer - b.lb.layer);
+      let prevTop = maxY + 40;
+      for (const it of layerVis) {
+        const { lb, px, py } = it;
+        const x = lim(px + 10, minX, Math.max(minX, maxRight - lb.w));
+        let y = lim(py - lb.h / 2, minY, Math.max(minY, maxY - lb.h));
+        if (y + lb.h + 5 > prevTop) y = Math.max(minY, prevTop - lb.h - 5);
+        prevTop = y;
+        lb.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+        placed.push([x, y, x + lb.w, y + lb.h]);
+      }
+
+      // 2) 地標／水庫／取水口標籤：依重要度排序，自動避讓碰撞
+      ptVis.sort((a, b) => (b.lb.main - a.lb.main) || (b.lb.layer - a.lb.layer) || (a.py - b.py));
+      for (const it of ptVis) {
+        const { lb, px, py } = it;
+        const bx = lim(px - lb.w / 2, minX, Math.max(minX, maxRight - lb.w));
+        const by = lim(py - lb.h - 4, minY, Math.max(minY, maxY - lb.h));
+        const dx = lb.w * 0.58, dy = lb.h + 7;
+        const tries = [
+          [0, 0], [0, -dy], [0, dy],
+          [-dx, -4], [dx, -4], [-dx, dy], [dx, dy],
+          [0, -2 * dy], [0, 2 * dy]
+        ];
+        let fx = bx, fy = by;
+        for (const [ox, oy] of tries) {
+          const cx = lim(bx + ox, minX, Math.max(minX, maxRight - lb.w));
+          const cy = lim(by + oy, minY, Math.max(minY, maxY - lb.h));
+          if (!hits(cx, cy, lb.w, lb.h)) { fx = cx; fy = cy; break; }
+        }
+        lb.el.style.transform = `translate(${fx.toFixed(1)}px,${fy.toFixed(1)}px)`;
+        placed.push([fx, fy, fx + lb.w, fy + lb.h]);
       }
 
       // 僅在展開動畫中或水珠流動時要求重繪
@@ -803,6 +883,7 @@ function finishUnmount() {
   if (map) {
     if (map.getLayer(CUSTOM_LAYER_ID)) map.removeLayer(CUSTOM_LAYER_ID);
     setFootprint(map, null);
+    setQuiet2D(map, false);
     if (S.savedTerrain && !map.getTerrain?.()) {
       try { map.setTerrain(S.savedTerrain); } catch (e) { /* ignore */ }
     }
@@ -833,17 +914,18 @@ async function pullDistrict(code, plantId) {
     [S.x0, S.z1] = llToLocal(D.box[0], D.box[1]);
     [S.x1, S.z0] = llToLocal(D.box[2], D.box[3]);
     S.spanM = Math.max(Math.abs(S.x1 - S.x0), Math.abs(S.z1 - S.z0), 5000);
-    S.stepH = S.spanM * 0.145;
+    S.stepH = S.spanM * 0.128;
 
     await loadDemForDistrict(D);
     if (tok !== S.loadTok) return;
 
     const map = tea.map;
-    // 暫時關閉 MapLibre 原生地形以免與 Three.js 深度緩衝互搶，收合時完整復原
+    // 暫時關閉 MapLibre 原生地形與 2D 零碎點位圖示（保留底圖、山勢、河川、縣市界原樣），收合時完整復原
     if (!S.active) {
       S.savedTerrain = map.getTerrain?.() || tea.terrain;
       if (map.getTerrain?.()) map.setTerrain(null);
     }
+    setQuiet2D(map, true);
 
     buildScene(T3, D);
     setFootprint(map, D);
@@ -862,11 +944,17 @@ async function pullDistrict(code, plantId) {
     fillPlantSelect(D);
     syncLayerUI();
 
-    // 鏡頭平滑傾斜對準被拉出分層的行政區（上方多留空間給五層展開）
+    // 鏡頭平滑傾斜對準被拉出分層的行政區（上方與右側預留空間給五層展開與編號標籤）
     const pad = tea.pad();
+    const isWide = window.innerWidth > 860;
     map.fitBounds([[D.box[0], D.box[1]], [D.box[2], D.box[3]]], {
-      padding: { top: Math.max(pad.top + 150, 210), bottom: pad.bottom + 24, left: pad.left + 20, right: pad.right + 20 },
-      pitch: 58, bearing: -18, duration: still ? 0 : 1200, essential: true
+      padding: {
+        top: Math.max(pad.top + (isWide ? 185 : 120), isWide ? 245 : 150),
+        bottom: pad.bottom + 34,
+        left: pad.left + (isWide ? 28 : 16),
+        right: pad.right + (isWide ? 118 : 28)
+      },
+      pitch: 56, bearing: -16, duration: still ? 0 : 1200, essential: true
     });
     map.triggerRepaint();
   } catch (err) {
@@ -1006,6 +1094,11 @@ async function initUI() {
   window.__tea?.onRegion(rg => {
     const c = codeForRegion(rg);
     if (!S.active) { S.code = c; if (rgSel) rgSel.value = c; }
+  });
+
+  window.addEventListener('resize', () => {
+    for (const lb of S.labels) { lb.w = 0; lb.h = 0; }
+    if (S.active) window.__tea?.map?.triggerRepaint();
   });
 
   syncLayerUI();

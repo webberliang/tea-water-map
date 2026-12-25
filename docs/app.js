@@ -3074,6 +3074,7 @@ window.__tea = {
   pad: () => mapPad(),
   showPanel,
   setRegion,
+  applyToggles,
   readyP: () => loadStage1(),
   onReady: fn => { if (MAP_READY) fn(); else TEA_CBS.push(fn); },
   onRegion: fn => { TEA_RG_CBS.push(fn); }
