@@ -10,14 +10,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="app.css?v=48">
+<link rel="stylesheet" href="app.css?v=49">
 </head>
 <body>
 <header class="top">
   <div class="top-left">
     <button type="button" class="brand" id="brandBtn" aria-label="茶水表，回首頁">
-      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5c3.2 4.1 6 7.4 6 10.7a6 6 0 1 1-12 0c0-3.3 2.8-6.6 6-10.7Z" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M8.5 15.2c1.2-.9 2.3-.9 3.5 0s2.3.9 3.5 0" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg></span>
-      <span class="brand-name">茶水表</span>
+      <i class="lgo" aria-hidden="true"></i>
     </button>
     <span class="sep" aria-hidden="true"></span>
     <div class="find"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.3" fill="none" stroke="currentColor" stroke-width="1.35"/><path d="m12.6 12.6 4.1 4.1" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg><input id="find" type="search" placeholder="搜尋縣市、鄉鎮、飲料或淨水場" aria-label="搜尋地名、飲料、工廠或淨水場" role="combobox" aria-expanded="false" aria-controls="findList" aria-autocomplete="list" autocomplete="off" enterkeyhint="search"><ul id="findList" role="listbox" aria-label="搜尋結果" hidden></ul></div>
@@ -61,7 +60,7 @@
             <div class="door d-home">
               <button type="button" class="door-go" data-go="home">
                 <span class="door-num" aria-hidden="true">01</span>
-                <svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.5 9.5v9.5h11V9.5" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M8.8 15.3c1.1-.8 2.1-.8 3.2 0s2.1.8 3.2 0" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+                <i class="lgi g-home" aria-hidden="true"></i>
                 <span class="door-copy"><b>我家的水</b><span>選你住的鄉鎮市區與村里</span></span>
               </button>
               <button type="button" class="try" data-try="home">試試看：高雄三民區 →</button>
@@ -69,7 +68,7 @@
             <div class="door d-drink">
               <button type="button" class="door-go" data-go="drink">
                 <span class="door-num" aria-hidden="true">02</span>
-                <svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.5h10l-1.2 11a1.5 1.5 0 0 1-1.5 1.3H9.7a1.5 1.5 0 0 1-1.5-1.3L7 8.5Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M13.5 8.5 15.2 3.5h2.3" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 14c1.2-.7 2.3-.7 3.5 0s2.3.7 3.5 0" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+                <i class="lgi g-drink" aria-hidden="true"></i>
                 <span class="door-copy"><b>飲料的水</b><span>手搖飲店家與瓶裝製造廠</span></span>
               </button>
               <button type="button" class="try" data-try="drink">試試看：榮泉彈珠汽水 →</button>
@@ -77,7 +76,7 @@
             <div class="door d-park">
               <button type="button" class="door-go" data-go="park">
                 <span class="door-num" aria-hidden="true">03</span>
-                <svg class="door-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V10l5.5 3.2V10l5.5 3.2V7.5L20 10.5v9Z" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round"/><path d="M7.5 16.5c1.5-.7 3-.7 4.5 0s3 .7 4.5 0" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>
+                <i class="lgi g-park" aria-hidden="true"></i>
                 <span class="door-copy"><b>園區的水</b><span>科學園區進水、回收與放流</span></span>
               </button>
               <button type="button" class="try" data-try="park">試試看：竹科新竹園區 →</button>
