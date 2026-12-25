@@ -1486,6 +1486,7 @@ body.pn-closed .legendbox { left: var(--gap); }
   transition: color .14s, transform .14s;
 }
 .rgpill[hidden] { display: none; }
+body.l3-on .rgpill { opacity: 0; pointer-events: none; }
 .rgpill b { font-weight: 600; }
 .rgpill span {
   display: none;
