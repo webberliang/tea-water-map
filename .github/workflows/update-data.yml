@@ -1,0 +1,87 @@
+# 自動更新資料。三個排程（GitHub 用世界標準時間，台灣時間要加 8 小時；忙的時候可能晚幾十分鐘）：
+#   每天   10:40  水庫、燈號、每月供水量
+#   每週一 09:20  官方檔案有沒有改、這週的水源新聞 → 開一張 Issue
+#   每月 3 日 11:20  水污染裁罰、河川水質（要先設定 MOENV_API_KEY）
+# 也可以到 Actions 頁面手動執行，選要跑哪一種。
+name: 更新資料
+
+on:
+  schedule:
+    - cron: '40 2 * * *'
+    - cron: '20 1 * * 1'
+    - cron: '20 3 3 * *'
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 要跑哪一種
+        type: choice
+        options: [每天的水情, 每週的檢查, 每月的環境部資料]
+        default: 每天的水情
+
+permissions:
+  contents: write   # 把新資料存回來
+  issues: write     # 每週檢查開 Issue
+  actions: write    # 存回來之後，叫「發布網站」起來
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TZ: Asia/Taipei
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 每天的水情
+        id: daily
+        if: github.event.schedule == '40 2 * * *' || inputs.job == '每天的水情'
+        continue-on-error: true   # 有一份抓不到時，抓到的照樣要存；最後一步再標成失敗
+        run: python3 scripts/fetch_daily.py
+
+      - name: 每月的環境部資料
+        id: monthly
+        if: github.event.schedule == '20 3 3 * *' || inputs.job == '每月的環境部資料'
+        continue-on-error: true
+        env:
+          MOENV_API_KEY: ${{ secrets.MOENV_API_KEY }}
+        run: python3 scripts/fetch_monthly.py
+
+      - name: 每週的檢查
+        id: weekly
+        if: github.event.schedule == '20 1 * * 1' || inputs.job == '每週的檢查'
+        run: python3 scripts/weekly_review.py
+
+      - name: 檢查新資料
+        run: python3 scripts/check_site.py
+
+      - name: 存回來並發布
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs data
+          if git diff --cached --quiet; then echo "沒有新資料"; exit 0; fi
+          SITE=$(git diff --cached --name-only -- docs | head -1)
+          git commit -m "Update data $(date +%F)"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 10; done
+          test -z "$(git log origin/main..HEAD --oneline)"   # 沒推成功就算失敗
+          # 機器人推的更新不會自己觸發發布，要另外叫一次
+          if [ -n "$SITE" ]; then gh workflow run pages.yml --ref main; fi
+
+      - name: 開 Issue
+        if: steps.weekly.outputs.review == 'true'
+        env:
+          TITLE: ${{ steps.weekly.outputs.title }}
+        run: gh issue create --title "$TITLE" --body-file review.md
+
+      - name: 太久沒更新就標成失敗
+        if: steps.daily.outcome == 'failure' || steps.monthly.outcome == 'failure'
+        env:
+          LATE: ${{ steps.daily.outputs.late }}${{ steps.monthly.outputs.late }}
+        run: |
+          echo "::error::這些資料沒有更新，網站沿用上一版：${LATE:-程式出錯，請看上面的紀錄}"
+          exit 1

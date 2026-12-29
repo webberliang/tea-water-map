@@ -28,7 +28,7 @@ const LIGHT = {
 
 const CORE_FILES = {
   counties: 'geo/tw_counties.geojson', riv2: 'tw/rivers2.json', plain: 'data/plain.json',
-  alert: 'data/water_alert_hsinchu.json', tiles: 'tw/base/tiles.json', res: 'data/reservoirs.json', tb: 'tw/base_meta.json'
+  alert: 'data/water_alert_hsinchu.json', alerts: 'data/alerts.json', tiles: 'tw/base/tiles.json', res: 'data/reservoirs.json', tb: 'tw/base_meta.json'
 };
 const STAGE1_FILES = {
   towns: 'geo/hc_towns.geojson', vill: 'geo/hc_villages.geojson', rivers: 'tw/rivers.geojson',
@@ -167,7 +167,7 @@ function index() {
   // 高雄四家工廠的完整水源：每家一個「虛擬淨水場」id（fc-…），位置和名稱沿用真正的淨水場，旅程與水路另外一份
   for (const c of D.kh?.chains?.items || []) { const n = NODE.get(c.plant); if (!n) continue; CHAIN.set(c.id, c); NODE.set(c.id, { ...n, id: c.id, chainOf: c.plant }); }
   const u = D.res?.updated_at;
-  if (u) { const d = new Date(u); $('updated').innerHTML = `<i aria-hidden="true"></i>資料更新 ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+  if (u) { const d = new Date(u); $('updated').innerHTML = `<i aria-hidden="true"></i>${Date.now() - d > 4 * 864e5 ? '水情停在' : '水情更新'} ${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
 }
 
 /* ================= 地圖 ================= */
@@ -193,6 +193,7 @@ const hashRg = () => { const h = location.hash.slice(1); return EXTRA.includes(h
 function mergeRegions() {
   for (const rg of EXTRA) {
     const R = D[rg]; expandRg(R); addSubs(R); if (!R || !R.vill) { D[rg] = null; continue; }
+    if (D.alerts?.regions) R.alert = D.alerts.regions[rg] || null;   // 每天更新的燈號，蓋掉各區檔案裡的舊紀錄
     REGIONS[rg] = { name: R.name || rg, counties: R.counties || [], view: { ...R.view, pitch: lowEnd ? 0 : R.view.pitch }, bounds: R.bounds };
     for (const f of R.nodes?.features || []) { const p = f.properties; if (p.lon == null) [p.lon, p.lat] = f.geometry.coordinates; }
     for (const k of ['towns', 'vill', 'nodes', 'paths', 'riverA', 'basins', 'catch', 'resw', 'prot', 'dwz', 'support']) {
@@ -1886,14 +1887,19 @@ function fillAbout() {
     <li>四區的飲料工廠：臺南、苗栗、高雄 217 家裡，165 家找到環境部列管事業的座標或同一條路的門牌，其他仍放在村里或區的中心。</li>
     ${D.dwz ? `<li>保護區有兩套：水利署依《自來水法》劃的「自來水水質水量保護區」範圍大、管土地開發；環境部依《飲用水管理條例》劃的「飲用水水源水質保護區」和「取水口一定距離」範圍小、貼著取水口，管制較嚴。湳雅、關西、新埔、內灣取水口的位置是用環境部範圍反推的（範圍是取水口上游 1000 公尺、下游 400 公尺或到指定橋梁）；尖石、梅花、五峰的範圍只往上游畫（到源頭或 1000 公尺），取水口放在範圍最下游端、用地形判斷。都仍是推估。北埔淨水場（大坪溪）沒有環境部範圍，取水口沒有畫。新埔的範圍包含霄裡溪匯流口，和經濟部曾說取水口已改到匯流口上游的說法矛盾，待台水確認。</li>` : ''}
     ${D.canal ? `<li>灌溉圳路來自農田水利署的灌排渠道圖（45224 的向量服務，2026-12-04 下載），新竹縣市範圍內 ${D.canal.features.length.toLocaleString()} 段。竹東圳從上坪攔河堰旁起頭、經過員崠淨水場；隆恩圳、汀甫圳從隆恩堰下游約 2.1 公里處分出。這三條和淨水場共用同一道堰的水，資訊卡裡有寫。圳路的「屬性」欄照原圖顯示。</li>` : ''}
-    <li>水污染裁罰來自環境部「列管事業污染源裁處資料」，取 ${esc((D.penD?.since || '').slice(0, 4))} 年以來新竹縣市工廠的水污染案件；放流口位置用環境部事業放流水申報資料，再用本站算的集水範圍判斷是不是在取水口上游。苗栗、臺南、高雄用同一份資料的 2024 年 2 月版本（綠色公民行動聯盟整理公開，CC BY-NC 4.0），改用工廠登記的座標判斷，2024 年以後的案件還沒有補。</li>
+    <li>水污染裁罰來自環境部「列管事業污染源裁處資料」，取 ${esc((D.penD?.since || '').slice(0, 4))} 年以來新竹縣市工廠的水污染案件；放流口位置用環境部事業放流水申報資料，再用本站算的集水範圍判斷是不是在取水口上游。${P2().official ? '其他縣市用同一份資料，改用工廠登記的座標判斷。' : '苗栗、臺南、高雄用同一份資料的 2024 年 2 月版本（綠色公民行動聯盟整理公開，CC BY-NC 4.0），改用工廠登記的座標判斷，2024 年以後的案件還沒有補。'}</li>
     <li>蓄水率用藍色表示；紅、橙、黃、綠只用在供水情勢燈號。</li>
-    ${D.kh ? (() => { const vs = D.kh.vill.features, off = vs.filter(f => f.properties.conf === '官方資料').length; return `<li>高雄市：村里對淨水場的對應同樣來自台水 36602 的轄區文字，${vs.length} 個村里裡 ${off} 個有官方文字、${vs.length - off} 個待確認；大社、仁武、橋頭、梓官、彌陀五區沒有出現在任何淨水場的轄區文字裡。結果頁的每月水源比例來自南區水資源分署〈高雄地區自來水源供需〉月報（民國 111 年 1 月起）；高雄的水庫蓄水率是 ${esc((D.kh.res?.fetched || '').slice(0, 10))} 的快照，還沒加進每日自動更新。伏流水取水站、原水管、聯通管的位置沒有公開，都是示意。上游園區、污染場址、水污染裁罰、環境運動和語音導覽目前只有新竹。</li>`; })() : ''}
+    ${D.kh ? (() => { const vs = D.kh.vill.features, off = vs.filter(f => f.properties.conf === '官方資料').length; return `<li>高雄市：村里對淨水場的對應同樣來自台水 36602 的轄區文字，${vs.length} 個村里裡 ${off} 個有官方文字、${vs.length - off} 個待確認；大社、仁武、橋頭、梓官、彌陀五區沒有出現在任何淨水場的轄區文字裡。結果頁的每月水源比例來自南區水資源分署〈高雄地區自來水源供需〉月報（民國 111 年 1 月起）；伏流水取水站、原水管、聯通管的位置沒有公開，都是示意。上游園區、污染場址、水污染裁罰、環境運動和語音導覽目前只有新竹。</li>`; })() : ''}
     ${['ml', 'tn'].filter(rg => D[rg]).map(rg => { const R0 = D[rg], vs = R0.vill.features, c = {}; vs.forEach(f => { c[f.properties.conf] = (c[f.properties.conf] || 0) + 1; }); return `<li>${esc(R0.name)}（12-18 新增）：村里對淨水場的對應照台水 36602 轄區文字和 16891 供水系統手動寫成規則（scripts/build_region_tn_ml.py），${vs.length} 個村里裡${Object.entries(c).map(([k, v]) => `「${esc(k)}」${v} 個`).join('、')}。${rg === 'tn' ? '結果頁的每月水源比例來自南區水資源分署〈臺南地區自來水源供需〉月報（民國 111 年 1 月起）。' : '苗栗沒有每月的水源組成，「水情」放的是中區水資源分署的代表值。'}${esc(R0.gaps || '')}村里界用內政部 2021 年版（taiwan-atlas 轉檔），之後村里合併的地方可能對不上。</li>`; }).join('')}
     ${D.kh?.chains ? `<li>高雄「四家飲料工廠」的完整水源：${esc(D.kh.chains.src)}荖濃溪、旗山溪、後堀溪的河道是 OSM 線；月眉攔河堰的位置是示意，越域引水路畫成直線，聯通管沿道路推定。</li>` : ''}
   </ul>
   <h3>資料更新</h3>
-  <p>水庫蓄水率、水庫營運、供水情勢燈號、台水月供水量每天台灣時間 10:30 自動更新（GitHub Actions）。本次資料時間：${esc(D.res?.updated_at || '—')}${st && st.failed && st.failed.length ? `；上次有來源抓取失敗：${esc(st.failed.join('、'))}，沿用前一版` : ''}。</p>
+  <ul>
+    <li>每天自動更新：全台 ${(D.res?.items || []).filter(r => r.wra).length} 座水庫的蓄水率和營運（水利署 45501、41568）、供水情勢燈號（36695）、台水每月供水量（152911）。這次的資料時間：${esc((D.res?.updated_at || '—').slice(0, 16).replace('T', ' '))}${st?.failed?.length ? `；這幾項太久沒有更新，用的是舊的：${esc(st.failed.join('、'))}` : ''}。</li>
+    <li>每月自動更新：水污染裁罰、新竹的河川水質（環境部）。裁罰目前到 ${esc(dTxt(PEN().updated_at))}（新竹）、${esc(dTxt(P2().until))}（其他縣市）。</li>
+    <li>有新紀錄才改：淨水場、供水範圍、水路和新聞要人看過才會更新，程式只負責提醒。</li>
+    <li>枯旱預警只在燈號變動時才有新的一筆，解除時不一定會補。最後一筆是很久以前的「限水」、之後沒有解除紀錄的地區，不顯示燈號。</li>
+  </ul>
   <h3>資料來源</h3>
   <ul>${[...srcs].map(([n, u]) => `<li>${u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>` : esc(n)}</li>`).join('')}
     <li>供水情勢燈號定義：<a href="https://ec.ltn.com.tw/article/breakingnews/5381326" target="_blank" rel="noopener">自由時報 2026-03</a>、<a href="https://www.cna.com.tw/news/ahel/202106070175.aspx" target="_blank" rel="noopener">中央社 2021-06</a></li>
@@ -2456,7 +2462,7 @@ const RG_COL = { hc: ['#b9e0dc', '#2a7d78'], ml: ['#efd3de', '#a34f74'], tn: ['#
 const RG_DOT = { hc: [121.06, 24.74], ml: [120.86, 24.49], tn: [120.34, 23.17], kh: [120.57, 22.93] };
 const RG_DRINK = { hc: '主要喝頭前溪和寶山、寶二水庫', ml: '主要喝永和山、明德水庫', tn: '主要喝曾文、烏山頭、南化水庫', kh: '主要喝高屏溪' };
 const RG_RES = { hc: ['r-10401', 'r-10405'], ml: ['r-10501'], tn: ['r-30502', 'r-30503', 'r-30504'], kh: ['r-30503'] };   // 有蓄水率、這區在喝的水庫
-function resAvg(rg) { const L = (RG_RES[rg] || []).map(id => RESV.get(id.slice(2))).filter(r => r && r.pct != null); return L.length ? L.reduce((a, r) => a + r.storage_10k_m3, 0) / L.reduce((a, r) => a + r.capacity_10k_m3, 0) * 100 : null; }
+function resAvg(rg) { const L = (RG_RES[rg] || D[rg]?.resIntro?.ids || []).map(id => RESV.get(id.slice(2))).filter(r => r && r.pct != null); return L.length ? L.reduce((a, r) => a + r.storage_10k_m3, 0) / L.reduce((a, r) => a + r.capacity_10k_m3, 0) * 100 : null; }
 const fullTxt = p => (p == null ? '' : p >= 95 ? '水庫幾乎全滿' : `水庫約 ${Math.round(p / 10)} 成滿`);
 function rgWord(rg) { const lr = ALERT_OF(rg)?.latest_record, L = lr && LIGHT[lr.level], f = fullTxt(resAvg(rg)); const a = L ? (noCutSince(rg) ? '沒有限水' : L.name.split('・')[1]) : ''; return { col: L?.color || '#8e8e93', a, f, t: [a, f].filter(Boolean).join('，'), tip: L ? `燈號是最近一次通報（${dTxt(lr.date)}，${L.name}）` : '' }; }
 const rgCount = rg => {   // 用位置算：南化、曾文水庫的資料放在高雄檔裡，但人在臺南
@@ -2739,7 +2745,8 @@ const renderOverview = renderCards;
 /* ---------- 裁罰：只看你的取水口上游，先講多不多、為什麼被罰，名單收起來 ---------- */
 const LAW = [[/第7條/, '放流水超過標準', 0], [/第14條/, '沒有許可，或沒照許可排放', 1], [/第18條/, '廢水設施沒照規定操作', 1], [/第20條/, '沒有許可就貯留或稀釋廢水', 1], [/第19條/, '排進下水道的水不符規定', 1], [/第22條/, '沒照規定檢測或申報', 2], [/第21條/, '沒設專責人員', 2]];
 const lawOf = s => LAW.find(l => l[0].test(s)) || [0, '其他違規', 3], LAWG = ['放流水超過標準', '沒照許可或規定處理廢水', '沒照規定檢測、申報', '其他'];
-/* 12-24：裁罰四區都有。新竹用放流口座標（到 2026-09），其他三區用工廠座標（到 2024-02） */
+/* 新竹用放流口座標，其他縣市用工廠登記的座標。每月更新（scripts/fetch_monthly.py）之後 pen2.official＝1，全台一起算；之前是 2024-02 的舊檔，只有苗栗、臺南、高雄 */
+const penY1 = () => (P2().official ? +P2().until.slice(0, 4) : 2023), penDone = ks => ks.some(k => P2().by_intake?.[k] || P2().compared?.includes(k) || (!P2().official && D.flow?.NM?.[k]));
 const P2 = () => D.pen2 || { facilities: [], by_intake: {}, stats: {} };
 const penKeys = pid => { const rp = realPid(pid), k = D.J.intakes[rp]; return D.flow?.PI?.[rp] || (k ? [k] : []); };
 const penName = k => D.flow?.NM?.[k] || intakeName(k);
@@ -2752,9 +2759,10 @@ const pensOf = pid => {
 function renderPens() {
   const box = $('penBox'), pid = PRIMARY, ks = pid ? penKeys(pid) : []; box.hidden = !pid; if (box.hidden) return;
   if (!ks.length) { $('penBody').innerHTML = (D.J.journeys[pid] || []).some(x => x.k === 'well') ? '<p class="penlead">這座淨水場抽地下水，沒有河的上游可以比對。</p>' : wip('這條水路的污染裁罰'); return; }
-  const hc = penHC(pid), R = hc ? PEN() : P2(), nm = ks.map(penName).join('、'), L = pensOf(pid).sort((a, b) => b.n - a.n || String(b.last).localeCompare(a.last)), y0 = +(R.since || '2016').slice(0, 4), y1 = hc ? +String(PEN().updated_at || '2026').slice(0, 4) : 2023;
+  if (!penHC(pid) && !penDone(ks)) { $('penBody').innerHTML = wip('這條水路的污染裁罰'); return; }   // 還沒比對過，不能寫成「沒有裁罰」
+  const hc = penHC(pid), R = hc ? PEN() : P2(), nm = ks.map(penName).join('、'), L = pensOf(pid).sort((a, b) => b.n - a.n || String(b.last).localeCompare(a.last)), y0 = +(R.since || '2016').slice(0, 4), y1 = hc ? +String(PEN().updated_at || '2026').slice(0, 4) : penY1();
   const nol = hc ? null : ks.map(k => P2().noloc?.[k]).find(x => x && x[0]), src = hc ? `資料：${extA(R.source.url, '環境部裁處資料')}，到 ${esc(dTxt(PEN().updated_at))}。用放流口的位置判斷是不是在上游。`
-    : `資料：環境部裁處資料的 2024 年 2 月版本，由${extA(R.source.url || '#', '綠色公民行動聯盟')}整理公開，2024 年以後的案件還沒有補。用工廠登記的位置判斷，不是放流口；上游範圍是本站用地形推算。`;
+    : `資料：${P2().official ? `${extA(R.source.url, '環境部裁處資料')}，到 ${esc(dTxt(P2().until))}。` : `環境部裁處資料的 2024 年 2 月版本，由${extA(R.source.url || '#', '綠色公民行動聯盟')}整理公開，2024 年以後的案件還沒有補。`}用工廠登記的位置判斷，不是放流口；上游範圍是本站用地形推算。${P2().unlocated ? `全台還有 ${P2().unlocated.toLocaleString()} 個場所查不到座標，沒有算進來。` : ''}`;
   const extra = nol ? `<p class="fine">另外有 ${nol[0]} 家（${nol[1]} 次）登記在${ks.includes('kh-gp') ? '屏東里港、高樹、鹽埔、九如和三地門、霧台、瑪家' : '嘉義阿里山、大埔'}，資料裡沒有座標，沒有算進來。</p>` : '';
   if (!L.length) { $('penBody').innerHTML = `<p class="penlead">${hc ? `${y0} 年以來` : `${y0} 到 ${y1} 年`}，${esc(nm)}上游沒有比對到水污染裁罰。</p>${extra}<p class="fine">${src}</p>`; return; }
   const total = L.reduce((a, F) => a + F.n, 0), byLaw = hc ? null : L.reduce((o, F) => { for (const k in F.laws) o[k] = (o[k] || 0) + F.laws[k]; return o; }, {}), its = L.flatMap(F => F.items);
@@ -3016,9 +3024,9 @@ function refreshDeliver(pid) {   // 路網讀好了：把直線換成沿道路�
 }
 function openPen2(F, fly) {
   const ks = F.intakes.filter(k => D.flow?.NM?.[k]);
-  openInfo('水污染裁罰', F.name, `<p>${esc(F.c.replace('臺', '台') + F.town)}。${ks.length ? `在${esc([...new Set(ks.map(penName))].slice(0, 3).join('、'))}上游。` : ''}</p><p>2016 到 2023 年被罰 <b>${F.n} 次</b>，共 ${wan(F.total)}。</p>`
+  openInfo('水污染裁罰', F.name, `<p>${esc(F.c.replace('臺', '台') + F.town)}。${ks.length ? `在${esc([...new Set(ks.map(penName))].slice(0, 3).join('、'))}上游。` : ''}</p><p>2016 到 ${penY1()} 年被罰 <b>${F.n} 次</b>，共 ${wan(F.total)}。</p>`
     + `<ol class="penlist">${F.items.slice(0, 3).map(i => `<li><small>${esc(dTxt(i.d))}・${wan(i.y)}</small>${esc(lawOf(i.law)[1])}</li>`).join('')}</ol>${F.n > 3 ? `<p class="fine">另外 ${F.n - 3} 次看環境部資料。</p>` : ''}`
-    + `<p class="act">${extA(penUrl(F.id), '環境部的完整紀錄')}</p><p class="fine">資料到 2024 年 2 月，之後的案件請看環境部。地圖上的點是${F.loc === 'ems' ? '工廠登記的座標' : F.loc === 'addr' ? '同一條路的鄰近門牌（推定）' : '村里中心（概略）'}。後來有沒有撤銷或減免，以環境部資料為準。</p>`);
+    + `<p class="act">${extA(penUrl(F.id), '環境部的完整紀錄')}</p><p class="fine">資料到 ${P2().official ? esc(dTxt(P2().until)) : '2024 年 2 月'}，之後的案件請看環境部。地圖上的點是${F.loc === 'ems' ? '工廠登記的座標' : F.loc === 'addr' ? '同一條路的鄰近門牌（推定）' : '村里中心（概略）'}。後來有沒有撤銷或減免，以環境部資料為準。</p>`);
   if (fly && F.lon != null) { flyPt([F.lon, F.lat], 13, mapPad(true), reduceMotion ? 0 : 1300, { pitch: 40 }); ripple([F.lon, F.lat]); }
 }
 /* ---------- 園區的水：淨水場 → 園區 → 廠內循環 → 污水廠 → 河或再生水 ---------- */
@@ -3075,6 +3083,7 @@ window.__tea = {
   showPanel,
   setRegion,
   applyToggles,
+  resPct: id => { const r = RESV.get(id.slice(2)); return r ? r.pct ?? null : undefined; },
   readyP: () => loadStage1(),
   onReady: fn => { if (MAP_READY) fn(); else TEA_CBS.push(fn); },
   onRegion: fn => { TEA_RG_CBS.push(fn); }

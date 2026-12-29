@@ -1,32 +1,26 @@
 {
- "run_at": "2026-12-04T02:16:35+08:00",
+ "run_at": "2026-12-29T22:30:00+08:00",
  "sources": {
-  "reservoirs": {
+  "水庫蓄水率": {
    "ok": true,
-   "records": 4
+   "last_ok": "2026-12-29T15:15:00+08:00",
+   "detail": "36 座"
   },
-  "reservoir_daily": {
+  "水庫每日營運": {
    "ok": true,
-   "records": 4
+   "last_ok": "2026-12-29T15:15:00+08:00",
+   "detail": "36 座"
   },
-  "water_alert": {
+  "供水情勢燈號": {
    "ok": true,
-   "records": 52
+   "last_ok": "2026-12-29T15:15:00+08:00",
+   "detail": "14 區"
   },
-  "daily_use": {
+  "台水每月供水量": {
    "ok": true,
-   "records": 10
-  },
-  "news_pending": {
-   "ok": true,
-   "records": 103
-  },
-  "water_quality": {
-   "ok": true,
-   "records": 0
+   "last_ok": "2026-12-29T22:30:00+08:00",
+   "detail": "115 年 11 月，10 個系統"
   }
  },
- "warnings": [],
- "wra_method": "http",
  "failed": []
 }

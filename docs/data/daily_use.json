@@ -1,74 +1,74 @@
 {
- "updated_at": "2026-12-04T02:16:35+08:00",
+ "updated_at": "2026-12-29T22:30:00+08:00",
  "source": [
   {
    "name": "主要供水系統之供水戶數及供水量每月資料（台水）",
    "url": "https://data.gov.tw/dataset/152911"
   }
  ],
- "period": "115-09（民國）",
- "note": "這是「月平均」：115 年 9 月供水量 ÷ 30 天，不是當天的數字。湖口、新豐有一部分由二區「石門區」系統供水，沒有算在這裡。",
- "hsinchu_daily_avg_m3": 709604,
+ "period": "115-11（民國）",
+ "note": "這是「月平均」：115 年 11 月供水量 ÷ 30 天，不是當天的數字。湖口、新豐有一部分由二區「石門區」系統供水，沒有算在這裡。",
+ "hsinchu_daily_avg_m3": 684631,
  "systems": [
   {
    "system": "新竹",
    "households": 350518,
-   "monthly_m3": 19381582.0,
-   "daily_avg_m3": 646053
+   "monthly_m3": 18592835.0,
+   "daily_avg_m3": 619761
   },
   {
    "system": "竹東",
    "households": 35928,
-   "monthly_m3": 1001795.0,
-   "daily_avg_m3": 33393
+   "monthly_m3": 1016856.0,
+   "daily_avg_m3": 33895
   },
   {
    "system": "尖石",
    "households": 883,
-   "monthly_m3": 15223.0,
-   "daily_avg_m3": 507
+   "monthly_m3": 17314.0,
+   "daily_avg_m3": 577
   },
   {
    "system": "梅花",
    "households": 93,
-   "monthly_m3": 3154.0,
-   "daily_avg_m3": 105
+   "monthly_m3": 3168.0,
+   "daily_avg_m3": 106
   },
   {
    "system": "北埔",
    "households": 5021,
-   "monthly_m3": 103936.0,
-   "daily_avg_m3": 3465
+   "monthly_m3": 102558.0,
+   "daily_avg_m3": 3419
   },
   {
    "system": "五峰",
    "households": 1252,
-   "monthly_m3": 22028.0,
-   "daily_avg_m3": 734
+   "monthly_m3": 22692.0,
+   "daily_avg_m3": 756
   },
   {
    "system": "內灣",
    "households": 772,
-   "monthly_m3": 12175.0,
-   "daily_avg_m3": 406
+   "monthly_m3": 12221.0,
+   "daily_avg_m3": 407
   },
   {
    "system": "新埔",
    "households": 13185,
-   "monthly_m3": 363578.0,
-   "daily_avg_m3": 12119
+   "monthly_m3": 369697.0,
+   "daily_avg_m3": 12323
   },
   {
    "system": "芎林",
    "households": 8158,
-   "monthly_m3": 183813.0,
-   "daily_avg_m3": 6127
+   "monthly_m3": 206801.0,
+   "daily_avg_m3": 6893
   },
   {
    "system": "關西",
    "households": 9429,
-   "monthly_m3": 200842.0,
-   "daily_avg_m3": 6695
+   "monthly_m3": 194787.0,
+   "daily_avg_m3": 6493
   }
  ]
 }

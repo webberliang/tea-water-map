@@ -1,3 +1,5 @@
+# 發布網站：推上 main，或被「每日水情更新」「每月環境部資料」叫起來時執行。
+# 先檢查，沒過就不發布，線上維持上一版。
 name: Deploy GitHub Pages
 
 on:
@@ -22,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: 發布前檢查
+        run: python3 scripts/check_site.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -152,7 +152,7 @@ function build(scene) {
   for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const m = new T3.Mesh(CYL, new T3.MeshBasicMaterial({ color: '#bfeaf2', transparent: true, opacity: .28 })); m.position.set(a * S / 2, 0, b * SZ / 2); scene.add(m); POSTS.push(m); }
   LAYERS.forEach((L, i) => { const o = label(i, BOX[0], BOX[1], 0, `<i>${i + 1}</i>${esc(L.n)}`, 'lb-layer', L.c, () => ST.solo < 0 || ST.solo === i); o.corner = 1; o.y = 1.2; });
 }
-const POSTS = []; let INVOLVED = new Set();
+const POSTS = []; let INVOLVED = new Set(), RDAY = '';
 
 /* ---------- 每一層的說明：依這個縣市有什麼來寫 ---------- */
 function words() {
@@ -160,7 +160,7 @@ function words() {
   LAYERS[0].say = `這張圖裡最高約 ${top.toLocaleString()} 公尺。雨下在高處，往低處流。`;
   LAYERS[1].say = isl ? '島上沒有大河，雨水流一下就到海邊。水主要靠水庫、水井和海水淡化。' : `藍線是河，粗的是主要河川。${D.cat.length ? '淡色的一片是集水區：下在裡面的雨，會流到取水的地方。' : ''}`;
   const a = []; if (['intake', 'weir'].some(k => kinds.has(k))) a.push('尖塔是從河裡取水的地方'); if (kinds.has('well')) a.push('圓筒是水井'); const b = [['spring', '湧泉'], ['fuliu', '伏流水'], ['sea', '抽海水的地方'], ['desal', '海水淡化廠']].filter(q => kinds.has(q[0])).map(q => q[1]); if (b.length) a.push('圓球是' + b.join('、'));
-  LAYERS[2].say = `${a.length ? a.join('，') + '。' : ''}${hasPct ? `藍色水塊是水庫，高度是蓄水率（12/4 的資料）${noPct ? '；沒有寫百分比的，這裡沒有它的蓄水率' : ''}。` : kinds.has('reservoir') ? '藍色一片是水庫。' : ''}${D.paths.some(p => !p[1]) ? '虛線是送原水的管子，位置多半是推定的。' : ''}`;
+  LAYERS[2].say = `${a.length ? a.join('，') + '。' : ''}${hasPct ? `藍色水塊是水庫，高度是蓄水率${RDAY ? `（${+RDAY.slice(5, 7)}/${+RDAY.slice(8, 10)} 的資料）` : ''}${noPct ? '；沒有寫百分比的，這裡沒有它的蓄水率' : ''}。` : kinds.has('reservoir') ? '藍色一片是水庫。' : ''}${D.paths.some(p => !p[1]) ? '虛線是送原水的管子，位置多半是推定的。' : ''}`;
   LAYERS[3].say = `每座小房子是一座淨水場，水在這裡變乾淨。${D.subs.length ? '小圓點是併在一起算的小淨水場和深井。' : ''}${D.arc.length ? '紫色弧線是跨區支援的水，是示意。' : ''}`;
   LAYERS[4].say = `同一個顏色，喝同一座淨水場的水。由好幾座一起供水的地方，用排第一的那座上色。${D.sup.some(s => !s[0].length) ? '灰色是官方沒有寫清楚的地方。' : ''}`;
   $('src').textContent = `高低放大約 ${EX} 倍。資料：內政部地形、水利署、自來水公司（處）、環境部、© OpenStreetMap 貢獻者`;
@@ -219,6 +219,9 @@ async function boot() {
   let R; try { R = new T3.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true, powerPreference: 'high-performance' }); } catch (e) { return fail('這個瀏覽器開不了 3D 畫面，請換一個瀏覽器，或回地圖看水路。'); }
   D = await get(`../tw/l/${me[0]}.json`); if (!D?.P?.length) return fail('資料讀不到，請重新整理。');
   setBox(); if (!await loadDem() && !(TOP > 0)) return fail('地形讀不到，請重新整理。');
+  const live = await get('../data/reservoirs.json'), RP = new Map((live?.items || []).map(r => ['r-' + r.id, r]));   // 蓄水率用每天更新的，不用檔案裡的舊值
+  RDAY = (live?.items || []).map(r => r.observed.slice(0, 10)).sort().pop() || '';
+  D.nodes.forEach(n => { if (RP.has(n[0])) n[5] = RP.get(n[0]).pct ?? null; });
   for (const [id, kind, name, lon, lat, pct] of D.nodes) NODE.set(id, { id, kind, name, lon, lat, pct });
   const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(32, 1, 1, 1500);
   scene.add(new T3.HemisphereLight('#dcecf2', '#4a443c', .62)); const sun = new T3.DirectionalLight('#fff0d6', .5); sun.position.set(-60, 120, -50); scene.add(sun);

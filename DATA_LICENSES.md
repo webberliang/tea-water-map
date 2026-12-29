@@ -12,6 +12,9 @@ MIT 授權只包含這個專案的程式碼，不包含下面的資料、圖片�
 | 其他淨水場的登記座標 | 環境部[列管事業基本資料 EMS_S_01](https://data.moenv.gov.tw/dataset/detail/EMS_S_01) | 政府資料開放授權條款 第 1 版 | `docs/tw/r/`、`docs/tw/l/` |
 | 臺北、金門、連江的淨水場，各地水源說明 | 臺北自來水事業處、金門縣自來水廠、連江縣自來水廠、水利署和新聞，連結寫在每一座設施和每一步的說明裡 | 只引用數字和事實 | `docs/tw/r/` |
 | 16 個新增地區的鄉鎮村里界 | 內政部界線，經 [taiwan-atlas](https://github.com/dkaoster/taiwan-atlas) 整理 | 程式 MIT；界線依政府資料開放授權條款 第 1 版 | `docs/tw/r/` |
+| 每天更新的水庫蓄水率和營運、供水燈號 | 水利署：[水庫水情](https://data.gov.tw/dataset/45501)、[水庫每日營運](https://data.gov.tw/dataset/41568)、[枯旱預警](https://data.gov.tw/dataset/36695) | 政府資料開放授權條款 第 1 版。蓄水率不可以用綠、黃、橙、紅表示 | `docs/data/`、`data/history/` |
+| 每月供水量、官方檔案的上一版 | 台水：[每月供水量](https://data.gov.tw/dataset/152911)、[供水轄區](https://data.gov.tw/dataset/36602)、[出水能力](https://data.gov.tw/dataset/25687)、[供水系統範圍](https://www.water.gov.tw/ch/OpenData?nodeId=3395) | 政府資料開放授權條款 第 1 版 | `docs/data/daily_use.json`、`data/official/` |
+| 水污染裁罰和場所座標（每月更新跑過之後） | 環境部：[裁處資料](https://data.gov.tw/dataset/34101)、[列管對象基本資料](https://data.gov.tw/dataset/118447) | 政府資料開放授權條款 第 1 版 | `docs/data/penalties.json`、`docs/tw/penalties2.json`、`data/ems_coords.json`（最初的座標取自下面 CC BY-NC 的整理檔） |
 | 道路、水路、部分設施外框 | © [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright) | ODbL 1.0。改作後的資料庫也要用 ODbL 公開 | `docs/tw/roads_*.json`、`rivers.geojson`、`streams.geojson`、`rivers2.json`、`docs/tw/r/`、`docs/tw/l/`、`docs/geo/` 裡標示 OSM 的檔案 |
 | 地表覆蓋 | [ESA WorldCover 10 m 2021 v200](https://esa-worldcover.org) | CC BY 4.0 | `docs/tw/base/` |
 | 苗栗山區一小塊地形 | [Copernicus DEM](https://dataspace.copernicus.eu) | Copernicus 資料條款 | `docs/tw/dem/`、`docs/tw/base/` |

@@ -906,7 +906,7 @@ async function pullDistrict(code, plantId) {
     if (tok !== S.loadTok) return;
     S.code = code; S.D = D; S.box = D.box;
     S.NODE.clear();
-    for (const [id, kind, name, lon, lat, pct] of D.nodes || []) S.NODE.set(id, { id, kind, name, lon, lat, pct });
+    for (const [id, kind, name, lon, lat, p0] of D.nodes || []) { const live = tea.resPct?.(id); S.NODE.set(id, { id, kind, name, lon, lat, pct: live === undefined ? p0 : live }); }   // 蓄水率用每天更新的，不用檔案裡的舊值
 
     const cLon = (D.box[0] + D.box[2]) / 2, cLat = (D.box[1] + D.box[3]) / 2;
     S.mc = maplibregl.MercatorCoordinate.fromLngLat([cLon, cLat], 0);
