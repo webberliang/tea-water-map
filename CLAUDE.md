@@ -42,7 +42,7 @@ scripts/                抓資料和檢查的程式（不公開成網頁）
 ├─ check_site.py        發布前的檢查
 ├─ common.py            連線、寫檔的共用工具
 ├─ reservoirs.json      水利署水庫代碼對到地圖上的哪一座
-└─ update_local.ps1、install_task.ps1   在台灣的 Windows 電腦上更新
+└─ setup_windows.ps1、install_task.ps1、update_local.ps1   在台灣的 Windows 電腦上更新
 data/                   程式自己用的資料（不公開成網頁）
 ├─ history/             每天累積的水庫數字
 ├─ official/            台水官方檔案的上一版，用來比對有沒有改
@@ -122,15 +122,20 @@ docs/                   網站本體，只有這個資料夾會公開成網頁
 - **裁罰**：新竹只用放流口的位置，不可以改用廠房位置。竹科有些廠房在取水口上游，廢水卻排到客雅溪。
 - **金鑰**只放在 GitHub Secrets 的 `MOENV_API_KEY`。不可以寫進檔案、commit 或執行紀錄。
 
-### 水利署擋國外主機的時候
+### 水利署的資料要從台灣抓
 
-水利署的網站常把國外連線擋在真人驗證後面，GitHub 的主機在國外。先看 Actions 執行頁的摘要：水庫那幾行是 ✅ 就不用處理；是 ⚠️ 就改由台灣的電腦更新。
+2026-12-29 實測：GitHub 的主機連台水正常，連水利署會被切斷連線（從國外用瀏覽器開，會跳真人驗證）。所以**水庫和燈號由一台在台灣的 Windows 電腦更新**，GitHub 那邊每天仍會試一次，抓不到就跳過。
+
+在那台電腦的 PowerShell 貼這一行，就會設定好每天 10:45 自動更新：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\install_task.ps1
+irm https://raw.githubusercontent.com/webberliang/tea-water-map/main/scripts/setup_windows.ps1 | iex
 ```
 
-它會設定 Windows 工作排程器，每天 10:45 執行 `update_local.ps1`：先 `git pull`，抓資料，檢查，再推上 GitHub。有還沒 commit 的修改，或不在 `main`，就不動。結果記在 `update.log`。兩邊同時開著也沒關係。
+- 它另外放一份專案在 `%LOCALAPPDATA%\tea-water-map-updater`，不會動到平常在改的那份。
+- 電腦那時沒開，會在下次開機後補跑。每次的結果記在那個資料夾的 `update.log`。
+- 做的事是 `update_local.ps1`：`git pull`、抓資料、檢查、推上 GitHub。兩邊同時更新也沒關係。
+- 取消：執行同一個資料夾裡的 `scripts\install_task.ps1 -Remove`。
 
 ### 發布
 

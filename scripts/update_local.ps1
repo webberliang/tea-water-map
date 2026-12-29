@@ -3,7 +3,7 @@
 # 平常由工作排程器每天執行（用 install_task.ps1 設定），也可以自己跑：
 #   powershell -ExecutionPolicy Bypass -File scripts\update_local.ps1
 $ErrorActionPreference = 'Continue'
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 $env:PYTHONUTF8 = '1'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -11,9 +11,19 @@ $log = Join-Path $root 'update.log'
 function Say($t) { $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm') $t"; Write-Output $line; Add-Content -Path $log -Value $line -Encoding UTF8 }
 function Stop-Here($t) { Say "停止：$t"; exit 1 }
 
+# 找 Python：先看系統路徑，再看常見的安裝位置。Anaconda 沒有加進路徑也找得到
 $py = $null
-foreach ($c in 'python', 'python3', 'py') {
-  if (Get-Command $c -ErrorAction SilentlyContinue) { & $c -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>$null; if ($LASTEXITCODE -eq 0) { $py = $c; break } }
+$try = @('python', 'python3', 'py')
+foreach ($d in "$HOME\anaconda3", "$HOME\miniconda3", 'C:\ProgramData\anaconda3', 'C:\ProgramData\miniconda3') { $try += "$d\python.exe" }
+$try += @(Get-ChildItem -Path "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe", 'C:\Program Files\Python3*\python.exe' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+$path0 = $env:PATH
+foreach ($c in $try) {
+  if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { continue }
+  $dir = Split-Path -Parent $c
+  if ($dir) { $env:PATH = "$dir;$dir\Library\bin;$dir\DLLs;$path0" }   # Anaconda 的加密元件放在 Library\bin
+  & $c -c 'import sys, ssl; sys.exit(sys.version_info < (3, 8))' 2>$null
+  if ($LASTEXITCODE -eq 0) { $py = $c; break }
+  $env:PATH = $path0
 }
 if (-not $py) { Stop-Here '找不到 Python 3.8 以上的版本。請到 python.org 安裝，安裝時勾選 Add to PATH。' }
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Stop-Here '找不到 git。' }

@@ -24,7 +24,34 @@ WATCH = [('supp7', '淨水場座標、供水轄區、原水來源', ('區處別'
 TERMS = ['限水 OR 減壓供水 自來水', '水庫 蓄水率 供水', '淨水場 新建 OR 擴建 OR 啟用', '海水淡化廠', '再生水廠 啟用', '人工湖 OR 伏流水 供水', '聯通管 OR 送水管 水利署', '取水口 污染 停止取水',
          '頭前溪 OR 寶山水庫', '高屏溪 OR 東港溪 原水', '科學園區 用水 再生水']
 KEEP_WORD = re.compile('水庫|淨水|自來水|供水|限水|停水|缺水|海淡|海水淡化|再生水|伏流水|取水|原水|人工湖|攔河堰|聯通管|送水管|水源|枯水|旱')
-MAX_NEWS = 40
+ROUTINE = re.compile('停水|儲水|沒水|洗澡|破管|爆管|破裂|搶修|復水|管破')   # 每天都有的施工、破管停水，和水源無關
+SOURCE = re.compile('水庫|淨水|海淡|海水淡化|再生水|人工湖|伏流水|攔河堰|限水|減壓|枯旱|旱象|水情|污染|濁度|原水')
+ABROAD = re.compile('越南|廣治|中國大陸|香港|澳門|日本|印度|泰國|菲律賓|馬來西亞|美國|歐洲|非洲')
+MAX_NEWS = 25
+
+
+def grams(t):
+    t = re.sub(r'[\W\d_a-zA-Z]', '', t)
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def keep(t):
+    return bool(KEEP_WORD.search(t)) and not ABROAD.search(t) and not (ROUTINE.search(t) and not SOURCE.search(t))
+
+
+def merge_same(items):
+    """同一件事很多家都會報：標題有四成以上的詞一樣就併成一則，記下另外還有幾則。"""
+    out = []
+    for i in items:
+        g = grams(i['title'])
+        for o in out:
+            h = grams(o['title'])
+            if g and h and len(g & h) / min(len(g), len(h)) >= .4:
+                o['more'] = o.get('more', 0) + 1
+                break
+        else:
+            out.append(i)
+    return out
 
 
 def parse(body):
@@ -90,7 +117,7 @@ def news():
             media = (src.text or '').strip() if src is not None else ''
             t = re.sub(r'\s*-\s*' + re.escape(media) + '$', '', t) if media else t
             key = re.sub(r'\W', '', t)[:24]
-            if not link.startswith('http') or link in seen or key in titles or not KEEP_WORD.search(t):
+            if not link.startswith('http') or link in seen or key in titles or not keep(t):
                 continue
             try:
                 d = parsedate_to_datetime(it.findtext('pubDate')).astimezone(NOW.tzinfo)
@@ -103,10 +130,9 @@ def news():
             titles.add(key)
             new.append({'title': t, 'key': key, 'media': media, 'date': d, 'link': link})
     new.sort(key=lambda i: i['date'], reverse=True)
-    new = new[:MAX_NEWS]
     if new:
-        save(p, {'note': '看過的新聞標題，只用來避免重複列出。不會出現在網站上。', 'updated_at': NOW_ISO, 'items': (new + old)[:600]})
-    return new, fail == len(TERMS)
+        save(p, {'note': '看過的新聞標題，只用來避免重複列出。不會出現在網站上。', 'updated_at': NOW_ISO, 'items': (new + old)[:1500]})
+    return merge_same(new)[:MAX_NEWS], fail == len(TERMS)
 
 
 def md(s):   # 標題是別人寫的：把會變成連結、標註人的符號拿掉
@@ -120,7 +146,7 @@ def main():
     if O:
         S.append('## 台水的官方檔案改了\n\n這些會影響縣市資料。請用技能書 `tea-water-map-county` 重做有關的縣市，不要直接照抄。官方檔的新版本已經存進 `data/official/`。\n\n' + '\n\n'.join(O))
     if N:
-        S.append(f'## 這週的水源新聞（{len(N)} 則）\n\n只有標題，還沒有查證。要寫進網站的，先打開原文確認數字和日期，再加進 `docs/data/stories.json`。\n\n' + '\n'.join(f"- {i['date']} [{md(i['title'])}]({i['link']})（{md(i['media'])}）" for i in N))
+        S.append(f'## 這週的水源新聞（{len(N)} 則）\n\n只有標題，還沒有查證。要寫進網站的，先打開原文確認數字和日期，再加進 `docs/data/stories.json`。\n\n' + '\n'.join(f"- {i['date']} [{md(i['title'])}]({i['link']})（{md(i['media'])}" + (f"，另有 {i['more']} 則" if i.get('more') else '') + '）' for i in N))
     rp = ROOT / 'review.md'
     if S:
         rp.write_text('\n\n'.join(S) + '\n', encoding='utf-8')

@@ -3,7 +3,7 @@
 #   取消：powershell -ExecutionPolicy Bypass -File scripts\install_task.ps1 -Remove
 #   改時間：最後加 -At 08:30
 param([string]$At = '10:45', [switch]$Remove)
-[Console]::OutputEncoding = [Text.Encoding]::UTF8
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
 $name = '茶水表 每日水情更新'
 if ($Remove) { Unregister-ScheduledTask -TaskName $name -Confirm:$false; Write-Output '已經取消。'; exit }
 $script = Join-Path $PSScriptRoot 'update_local.ps1'
