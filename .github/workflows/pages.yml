@@ -20,7 +20,7 @@ jobs:
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,4 +31,13 @@ jobs:
         with:
           path: docs
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # GitHub 偶爾會找不到剛上傳的檔案（2026-12-29 遇過），等一分鐘再試一次
+      - name: 沒成功就等一下
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - name: 再發布一次
+        id: again
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
