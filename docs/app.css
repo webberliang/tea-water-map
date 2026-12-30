@@ -1802,3 +1802,27 @@ body.l3-on .rgpill { opacity: 0; pointer-events: none; }
   .stepbar button:not(.mini):not(.walkgo) { width: 46px; height: 42px; }
   #stPrev svg, #stNext svg { transform: rotate(-90deg); }
 }
+
+/* ==========================================================================
+   先反應，資料到了再補：等待畫面、骨架、連不上的提示
+   ========================================================================== */
+.door-go:active, .try:active, .rgpill:active, .cogrid button:active, .pkgs button:active, .dlist button:active, .lastgo:active { opacity: .62; }
+.door-go.tapped, .try.tapped { opacity: .62; }
+.vhide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pdbar { height: 3px; margin: 4px 0 10px; border-radius: 3px; background: var(--surface-tint); overflow: hidden; }
+.pdbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .3s; }
+#pendCard .fine { margin: 0 0 14px; font-variant-numeric: tabular-nums; }
+#pendCard.bad .pdbar, #pendCard.bad .pdsk { display: none; }
+#pdRetry { min-height: 40px; padding: 8px 16px; font-size: 13.5px; }
+.sk { display: grid; gap: 8px; margin: 10px 0; }
+.sk i { display: block; height: 38px; border-radius: var(--r-sm); background: var(--hairline); animation: skp 1.3s ease-in-out infinite alternate; }
+.sk i:nth-of-type(2) { animation-delay: .15s; } .sk i:nth-of-type(3) { animation-delay: .3s; } .sk i:nth-of-type(4) { animation-delay: .45s; }
+.pdsk i { height: 54px; }
+@keyframes skp { to { opacity: .45; } }
+.loadnote { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 9px 12px; border-radius: var(--r-sm); background: var(--accent-softer); color: var(--ink-2); font-size: 12.5px; line-height: 1.55; }
+.loadnote[hidden] { display: none; }
+.loadnote span { flex: 1; }
+.loadnote.bad { background: var(--alert-soft); }
+.loadnote .mini { flex: none; background: var(--paper); }
+#l3Toggle[aria-busy="true"] { opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .sk i { animation: none; } }

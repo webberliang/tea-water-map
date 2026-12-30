@@ -63,6 +63,12 @@ for rg in 'kl tp nt ty tc ch nl yl cy pt il hl tt ph km lc'.split():
     if not J.get(f'tw/r/{rg}.json', {}).get('nodes', {}).get('features'):
         bad.append(f'tw/r/{rg}.json 沒有設施')
 
+# 地名表是從各區資料檔抄出來的，對不起來時選單和搜尋會少地方
+if D.resolve() == Path(__file__).resolve().parents[1] / 'docs':
+    r = subprocess.run([sys.executable, str(Path(__file__).with_name('build_places.py')), '--check'], capture_output=True, text=True, encoding='utf-8')
+    if r.returncode:
+        bad.append((r.stdout.strip() or r.stderr.strip().splitlines()[-1])[:200])
+
 if bad:
     print(f'檢查沒過（{len(bad)} 項）：')
     for b in bad[:40]:

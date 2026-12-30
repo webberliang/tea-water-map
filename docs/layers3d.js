@@ -895,13 +895,27 @@ function finishUnmount() {
 }
 
 /* ---------- 公開控制：從原地圖拉出某行政區五層分層 / 收合回平面 ---------- */
+const nameOf = c => IX?.find(a => a[0] === c)?.[1] || window.__tea?.regions?.[c]?.name || '這一區';
+function leanTo(code) {   // 按下去鏡頭就先靠過去，不等立體模型；記住原來的位置，取消或失敗時退回
+  const map = window.__tea?.map; if (!map) return;
+  if (!S.cam) S.cam = { center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+  const rg = IX?.find(a => a[0] === code)?.[2] || code, v = window.__tea.regions?.[rg]?.view;
+  if (v) map.easeTo({ center: v.center, zoom: v.zoom, pitch: 50, bearing: -16, duration: still ? 0 : 1100, essential: true });
+}
+function undoPull(msg) {   // 退回按之前的畫面
+  S.loadTok++; S.busy = false; S.want = null;
+  if (S.cam) window.__tea?.map?.easeTo({ ...S.cam, duration: still ? 0 : 700, essential: true });
+  S.cam = null; syncLayerUI(msg);
+}
 async function pullDistrict(code, plantId) {
-  const tea = window.__tea; if (!tea || !tea.ready) return;
+  const tea = window.__tea; if (!tea) return;
   const tok = ++S.loadTok;
-  S.busy = true; S.closing = false;
-  syncLayerUI('立體分層建構中…');
+  S.busy = true; S.closing = false; S.want = code;
+  syncLayerUI(); leanTo(code);
 
   try {
+    if (!tea.ready) await new Promise(go => tea.onReady(go));
+    if (!IX) { await getIndex(); if (tok !== S.loadTok) return; code = S.want = codeForRegion(code); }
     const [T3, ix, D] = await Promise.all([loadThree(), getIndex(), getDistrict(code)]);
     if (tok !== S.loadTok) return;
     S.code = code; S.D = D; S.box = D.box;
@@ -938,7 +952,7 @@ async function pullDistrict(code, plantId) {
       S.layerAdded = true;
     }
 
-    S.active = true; S.busy = false; S.solo = -1;
+    S.active = true; S.busy = false; S.want = null; S.cam = null; S.solo = -1;
     S.targetGap = S.gapRatio;
     document.body.classList.add('l3-on');
     fillPlantSelect(D);
@@ -958,9 +972,9 @@ async function pullDistrict(code, plantId) {
     });
     map.triggerRepaint();
   } catch (err) {
+    if (tok !== S.loadTok) return;
     console.error('3D 分層載入失敗', err);
-    S.busy = false;
-    syncLayerUI('無法載入此區立體分層，請稍後再試。');
+    undoPull(`${nameOf(code)}的立體分層沒有載到，已經退回原本的地圖。網路正常後再按一次。`);
   }
 }
 
@@ -995,13 +1009,13 @@ function syncLayerUI(msg) {
   const btn = $('l3Toggle'), ctrl = $('l3Controls'), topBtn = $('l3TopBtn');
   const active = S.active && !S.closing;
   if (btn) {
-    btn.disabled = S.busy;
-    btn.setAttribute('aria-pressed', String(active));
-    btn.textContent = S.busy ? '立體分層建構中…' : active ? '收合回平面地圖' : '從地圖拉出此區五層分層';
+    btn.setAttribute('aria-busy', String(!!S.busy));
+    btn.setAttribute('aria-pressed', String(active || S.busy));
+    btn.textContent = S.busy ? `正在拉出${nameOf(S.want)}，按一下取消` : active ? '收合回平面地圖' : '從地圖拉出此區五層分層';
   }
-  if (topBtn) topBtn.setAttribute('aria-pressed', String(active));
+  if (topBtn) topBtn.setAttribute('aria-pressed', String(active || S.busy));
   if (ctrl) ctrl.hidden = !active;
-  const rgSel = $('l3Rg'); if (rgSel && S.code) rgSel.value = S.code;
+  const rgSel = $('l3Rg'); if (rgSel && (S.want || S.code)) rgSel.value = S.want || S.code;
   document.querySelectorAll('#l3Tabs button').forEach(b => {
     const v = +b.dataset.l3i;
     b.setAttribute('aria-pressed', String(S.solo === v));
@@ -1009,6 +1023,7 @@ function syncLayerUI(msg) {
   const say = $('l3Say');
   if (say) {
     if (msg) say.textContent = msg;
+    else if (S.busy) say.textContent = `鏡頭先靠過去，${nameOf(S.want)}的五層資料載入中。`;
     else if (!active) say.textContent = '選定任一行政區後，將該區地形、河川、水庫、淨水場與供水範圍直接從地圖垂直拉出，周邊縣市維持原樣。';
     else say.innerHTML = S.solo < 0 ? S.wholeTxt : esc(S.layerTxt[S.solo] || '');
   }
@@ -1022,8 +1037,8 @@ async function initUI() {
     const ix = await getIndex();
     if (rgSel) {
       rgSel.innerHTML = ix.map(a => `<option value="${esc(a[0])}">${esc(a[1])}</option>`).join('');
-      S.code = codeForRegion(window.__tea?.region || 'hc');
-      rgSel.value = S.code;
+      if (!S.busy) S.code = codeForRegion(window.__tea?.region || 'hc');
+      rgSel.value = S.want || S.code;
     }
   } catch (e) { /* fallback */ }
 
@@ -1041,37 +1056,15 @@ async function initUI() {
   }
 
   toggle.onclick = () => {
-    if (S.busy) return;
-    if (S.active && !S.closing) foldBack();
+    if (S.busy) undoPull();
+    else if (S.active && !S.closing) foldBack();
     else pullDistrict(rgSel?.value || S.code);
   };
 
-  if (topBtn) {
-    topBtn.onclick = () => {
-      const tea = window.__tea; if (!tea) return;
-      if (S.active && !S.closing) {
-        foldBack();
-      } else {
-        tea.showPanel('layers');
-        const target = codeForRegion(tea.region || S.code);
-        if (rgSel) rgSel.value = target;
-        pullDistrict(target, tea.primary);
-      }
-    };
-  }
-
-  const mobBtn = $('l3MobBtn');
-  if (mobBtn) {
-    mobBtn.onclick = () => {
-      document.body.classList.remove('menu');
-      topBtn?.click();
-    };
-  }
-
   if (rgSel) {
     rgSel.onchange = () => {
-      S.code = rgSel.value;
-      if (S.active && !S.closing) pullDistrict(S.code);
+      if (S.busy || (S.active && !S.closing)) pullDistrict(rgSel.value);
+      else S.code = rgSel.value;
     };
   }
 
@@ -1093,7 +1086,7 @@ async function initUI() {
   // 當使用者在原地圖切換縣市，若尚未鎖定拉出其他區，自動同步下拉選項
   window.__tea?.onRegion(rg => {
     const c = codeForRegion(rg);
-    if (!S.active) { S.code = c; if (rgSel) rgSel.value = c; }
+    if (!S.active && !S.busy) { S.code = c; if (rgSel) rgSel.value = c; }
   });
 
   window.addEventListener('resize', () => {
@@ -1104,8 +1097,20 @@ async function initUI() {
   syncLayerUI();
 }
 
+function bindTop() {   // 右上角和手機選單的「分層 3D」：地圖還沒好也能按
+  const topBtn = $('l3TopBtn'), mobBtn = $('l3MobBtn');
+  if (topBtn) topBtn.onclick = () => {
+    const tea = window.__tea; if (!tea) return;
+    if (S.busy) return undoPull();
+    if (S.active && !S.closing) return foldBack();
+    tea.showPanel('layers');
+    pullDistrict(codeForRegion(tea.region || S.code), tea.primary);
+  };
+  if (mobBtn) mobBtn.onclick = () => { document.body.classList.remove('menu'); topBtn?.click(); };
+}
 function boot3D() {
   if (!window.__tea) { setTimeout(boot3D, 80); return; }
+  bindTop();
   window.__tea.onReady(() => initUI());
 }
 boot3D();

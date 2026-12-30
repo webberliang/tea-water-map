@@ -10,9 +10,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="app.css?v=53">
+<link rel="stylesheet" href="app.css?v=54">
 </head>
 <body>
+<script>/* 程式還沒載好就按了首頁的按鈕：先標示按到了，載好後由 app.js 接著做 */
+addEventListener('click', function (e) { if (window.__up) return; var b = e.target.closest && e.target.closest('[data-go],[data-try]'); if (!b) return; if (window.__tap) window.__tap.classList.remove('tapped'); window.__tap = b; b.classList.add('tapped'); }, true);
+</script>
 <header class="top">
   <div class="top-left">
     <button type="button" class="brand" id="brandBtn" aria-label="茶水表，回首頁">
@@ -51,6 +54,8 @@
       <button type="button" class="grab" id="grab" aria-label="拉高面板"></button>
       <section class="pn" id="pn-home" aria-label="找水源">
         <div class="pn-head"><button class="back" id="backBtn" type="button" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.5 2 3.5 6l4 4" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backTxt">首頁</span></button><button class="x" type="button" data-close aria-label="收合面板" title="收合面板">×</button></div>
+
+        <div class="loadnote" id="loadNote" role="status" hidden><span></span><button type="button" class="mini" id="lnRetry" hidden>再試一次</button></div>
 
         <div id="startBox">
           <p class="kicker">TW HYDROLOGY ATLAS · 22 COUNTIES</p>
@@ -91,7 +96,7 @@
           <p class="kicker">01 · DOMESTIC WATER</p>
           <h2 class="vh">選你住的地方</h2>
           <div class="sels">
-            <select id="selCounty" aria-label="縣市"><option value="">縣市</option><option>新竹市</option><option>新竹縣</option></select>
+            <select id="selCounty" aria-label="縣市"><option value="">縣市</option></select>
             <select id="selTown" aria-label="鄉鎮市區" disabled><option value="">鄉鎮市區</option></select>
           </div>
           <button class="geo" id="geoBtn" type="button" title="定位只在你的裝置上用來判斷村里，不會記錄或上傳"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="currentColor"/><circle cx="10" cy="10" r="6.6" fill="none" stroke="currentColor" stroke-width="1.25"/><path d="M10 1.5v2.8M10 15.7v2.8M1.5 10h2.8M15.7 10h2.8" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg>用我的位置定位</button>
@@ -143,6 +148,15 @@
           <div class="sub" id="facSub">飲料工廠</div>
           <div id="facBox"></div>
           </div>
+        </div>
+
+        <div id="pendCard" hidden>
+          <p class="sum-place"><span id="pdTitle"></span></p>
+          <h2 class="sum-h" id="pdH" role="status">正在找這裡的水從哪裡來</h2>
+          <div class="pdbar" id="pdBar" aria-hidden="true"><i></i></div>
+          <p class="fine" id="pdN"></p>
+          <button type="button" class="mini" id="pdRetry" hidden>再試一次</button>
+          <div class="sk pdsk" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         </div>
 
         <div id="journeyCard" hidden>
@@ -228,7 +242,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.js"></script>
-<script src="app.js?v=100"></script>
-<script src="layers3d.js?v=3" defer></script>
+<script src="app.js?v=101"></script>
+<script src="layers3d.js?v=4" defer></script>
 </body>
 </html>

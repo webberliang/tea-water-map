@@ -28,14 +28,15 @@ const LIGHT = {
 
 const CORE_FILES = {
   counties: 'geo/tw_counties.geojson', riv2: 'tw/rivers2.json', plain: 'data/plain.json',
-  alert: 'data/water_alert_hsinchu.json', alerts: 'data/alerts.json', tiles: 'tw/base/tiles.json', res: 'data/reservoirs.json', tb: 'tw/base_meta.json'
+  alert: 'data/water_alert_hsinchu.json', alerts: 'data/alerts.json', tiles: 'tw/base/tiles.json', res: 'data/reservoirs.json', tb: 'tw/base_meta.json',
+  places: 'data/places.json', pk: 'tw/parks_flow.json'
 };
 const STAGE1_FILES = {
   towns: 'geo/hc_towns.geojson', vill: 'geo/hc_villages.geojson', rivers: 'tw/rivers.geojson',
   basins: 'geo/basins.geojson', catch: 'geo/catchments.geojson', resw: 'geo/reservoirs_water.geojson',
   parks: 'geo/parks.geojson', nodes: 'geo/nodes.geojson', paths: 'geo/paths.geojson', support: 'geo/support.geojson',
   J: 'data/journeys.json', drinks: 'geo/drinks.geojson', icatch: 'geo/intake_catchments.geojson',
-  flow: 'tw/flow.json', water2: 'tw/water2.json', pk: 'tw/parks_flow.json',
+  flow: 'tw/flow.json', water2: 'tw/water2.json', use: 'data/daily_use.json',
   kh: 'kh/kh_app.json', tn: 'tn/tn_app.json', ml: 'ml/ml_app.json',
   kl: 'tw/r/kl.json', tp: 'tw/r/tp.json', nt: 'tw/r/nt.json', ty: 'tw/r/ty.json', tc: 'tw/r/tc.json', ch: 'tw/r/ch.json', nl: 'tw/r/nl.json', yl: 'tw/r/yl.json', cy: 'tw/r/cy.json', pt: 'tw/r/pt.json', il: 'tw/r/il.json', hl: 'tw/r/hl.json', tt: 'tw/r/tt.json', ph: 'tw/r/ph.json', km: 'tw/r/km.json', lc: 'tw/r/lc.json'
 };
@@ -45,7 +46,7 @@ const STAGE2_FILES = {
   sgw: 'geo/sgw_sites.geojson', wq: 'geo/wq_stations.geojson', up: 'geo/upstream_paths.geojson',
   pout: 'geo/plant_outlines.geojson', fuliu: 'geo/fuliu.geojson',
   pen: 'geo/penalties.geojson', penD: 'data/penalties.json', pen2: 'tw/penalties2.json',
-  cmp: 'data/reservoir_compare.json', use: 'data/daily_use.json', status: 'data/_status.json',
+  cmp: 'data/reservoir_compare.json', status: 'data/_status.json',
   rday: 'data/reservoir_daily.json', stories: 'data/stories.json', narr: 'data/narration.json'
 };
 const RG_SEED = {
@@ -62,11 +63,29 @@ const FC = (features = []) => ({ type: 'FeatureCollection', features });
 const PEN_COL = '#a63d2f', PEN_COL2 = '#cfa098';   // 水污染裁罰：焦糖赭紅（取水口上游／其他）
 let STAGE1_DONE = false, STAGE2_DONE = false, READY_P = null, EXTRAS_P = null;
 const TEA_CBS = [], TEA_RG_CBS = [];
-async function fetchBatch(obj) {
+const LOAD = { n: 0, of: Object.keys(STAGE1_FILES).length, bad: [], again: null, dead: false };   // 第二批的進度；bad：重試後仍連不上的檔；dead：地圖開不起來
+async function fetchBatch(obj, tick) {   // 每個檔最多試三次；回傳連不上的檔。伺服器說沒有這個檔（4xx）就當作沒有，不再等
+  const bad = [];
   await Promise.all(Object.entries(obj).map(async ([k, u]) => {
-    try { const r = await fetch(u); if (!r.ok) throw new Error(r.status); D[k] = await r.json(); }
-    catch (e) { D[k] = null; console.warn('讀不到', u, e); }
+    for (let i = 1; ; i++) {
+      try { const r = await fetch(u); if (!r.ok) throw new Error(r.status); D[k] = await r.json(); break; }
+      catch (e) {
+        const gone = /^4\d\d$/.test(e.message); if (!gone && i < 3) { await sleep(600 * i * i); continue; }
+        D[k] = null; if (!gone) { bad.push(k); console.warn('讀不到', u, e); return; } console.warn('沒有這個檔', u); break;
+      }
+    }
+    if (tick) tick();
   }));
+  return bad;
+}
+async function loadAll(files, tick) {   // 連不上時停在這裡，畫面給「再試一次」；按了或網路恢復，只補讀缺的檔
+  for (let need = files; ;) {
+    const bad = await fetchBatch(need, tick); if (!bad.length) return;
+    LOAD.bad = bad; syncWait();
+    await new Promise(go => { LOAD.again = go; window.addEventListener('online', go, { once: true }); });
+    LOAD.bad = []; LOAD.again = null; syncWait();
+    need = Object.fromEntries(bad.map(k => [k, files[k]]));
+  }
 }
 function ensureStubs() {
   for (const k of ['counties', 'towns', 'vill', 'rivers', 'riverA', 'basins', 'catch', 'icatch', 'resw', 'prot', 'dwz', 'canal', 'parks', 'nodes', 'paths', 'support', 'pout', 'sgw', 'wq', 'up', 'drinks', 'fuliu', 'pen', 'facAll', 'subs']) D[k] ||= FC();
@@ -95,30 +114,26 @@ function pushStage2Sources() {
 }
 function loadStage1() {
   return (READY_P ||= (async () => {
-    await fetchBatch(STAGE1_FILES);
+    await loadAll(STAGE1_FILES, () => { LOAD.n++; syncWait(); });
     ensureStubs();
     if (D.riv2) {
       const hasR2 = D.rivers.features.some(f => f.properties?._r2);
       if (!hasR2) D.rivers.features.push(...D.riv2.map(([rg, name, a]) => ({ type: 'Feature', properties: { name, rank: 1, rg, _r2: 1 }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
     }
     mergeRegions(); mergeFlow(); index();
-    REGION = initRegion();
+    if (!RG_MOVED) REGION = initRegion();   // 等資料時已經點了別的縣市，就留在那裡
     STAGE1_DONE = true; FIDX = null; ALLFAC = null;
     pushStage1Sources();
-    const sc = $('selCounty');
-    if (sc) {
-      sc.innerHTML = '<option value="">縣市</option>' + RG_ORDER().flatMap(k => REGIONS[k].counties).filter(c => TOWN[c]).map(c => `<option>${esc(c)}</option>`).join('');
-      if (REGION !== 'hc' && REGIONS[REGION].counties.length === 1) sc.value = REGIONS[REGION].counties[0];
-      fillTowns();
-    }
-    buildBadges(); buildEntries(); buildFacList(); buildParks(); renderCards(); syncLegend();
-    if (MAP_READY) { initSupportFlows(); readHash(); paintFocus(); }
+    fillCounties();
+    buildBadges(); buildEntries(); buildFacList(); buildParks(); renderCards(); syncLegend(); renderStat(); syncDemoBtn();
+    if (MAP_READY) { initSupportFlows(); if (!WANT) readHash(); paintFocus(); }
+    syncWait(); settle();
     setTimeout(() => loadStage2(), 120);
   })());
 }
 function loadStage2() {
   return (EXTRAS_P ||= (async () => {
-    await fetchBatch(STAGE2_FILES);
+    await loadAll(STAGE2_FILES);
     ensureStubs();
     if (D.pen2?.facilities?.length) {
       const have = new Set(D.pen.features.map(f => f.properties.id));
@@ -129,28 +144,92 @@ function loadStage2() {
     STAGE2_DONE = true;
     pushStage2Sources();
     if (SEL) { renderPens(); renderEvents(); }
+    syncWait();
   })());
 }
 
 /* ================= 啟動（三階段漸進載入：首屏 <300KB 立即開圖） ================= */
 async function boot() {
-  await fetchBatch(CORE_FILES);
+  bindDoors();   // 資料還沒到，首頁的按鈕就能按
+  await loadAll(CORE_FILES);
   ensureStubs();
   // 首屏先以核心縣市輪廓＋主幹河川立即繪製台灣，避免阻塞在 9MB+ 次要資料
   for (const f of D.counties.features) f.properties.hc = true;
   if (D.riv2) D.rivers = FC(D.riv2.map(([rg, name, a]) => ({ type: 'Feature', properties: { name, rank: 1, rg, _r2: 1 }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
   for (const [rg, [name, counties, dot]] of Object.entries(RG_SEED)) {
-    if (!REGIONS[rg]) REGIONS[rg] = { name, counties, view: { center: dot, zoom: 9.5, pitch: lowEnd ? 0 : 48, bearing: -12 }, bounds: TW_B };
-    if (!RG_DOT[rg]) RG_DOT[rg] = dot;
-    if (!RG_COL[rg]) RG_COL[rg] = ['#f7f5ef', '#1d5b79'];
-    if (!RG_DRINK[rg]) RG_DRINK[rg] = '點選檢視當地水源與淨水場';
+    const L = D.places?.regions?.[rg];
+    if (!REGIONS[rg]) REGIONS[rg] = { name, counties, view: L ? { ...L.v, pitch: lowEnd ? 0 : L.v.pitch } : { center: dot, zoom: 9.5, pitch: lowEnd ? 0 : 48, bearing: -12 }, bounds: L?.b || TW_B };
+    if (!RG_DOT[rg]) RG_DOT[rg] = L?.o || dot;
+    if (!RG_COL[rg]) RG_COL[rg] = L?.k || ['#f7f5ef', '#1d5b79'];
+    if (!RG_DRINK[rg]) RG_DRINK[rg] = L?.l || '點選檢視當地水源與淨水場';
+    if (L?.d) DEMO[rg] ||= L.d;
   }
   initTiles();
   index();
   REGION = initRegion();
   makeMap();
   buildUI();
+  if (WANT) waitCam(); else if (PARK0 && PVIEW === 'park') openPk('pk-hsp');
+  waitHash();
   loadStage1();   // 立即在背景串流完整 22 縣市水文資料，不阻塞首屏顯示
+}
+
+/* ================= 先反應，資料到了再補 =================
+   按下去馬上換畫面、鏡頭先飛過去；水源、數字、裁罰一律等資料到了才寫，不先猜。
+   WANT 只記最後一次想看的，後按的蓋掉先按的；離開這個畫面（換頁、回首頁）就取消 */
+let WANT = null, RG_MOVED = false, PARK0 = false;
+const LATE = new Map();   // 飲料頁裡先選了、要等資料才列得出來的清單：資料到了依序重畫
+const SK = t => `<div class="sk" role="status"><span class="vhide">${esc(t)}</span><i></i><i></i><i></i></div>`;
+const townRows = c => D.places?.towns?.[c] || [];
+const townAt = (c, t) => { const x = townRows(c).find(r => r[0] === t); return x ? [x[2], x[3]] : null; };
+const townsOf = c => {   // 鄉鎮依官方代碼排序；村里資料還沒到就用地名表
+  const T = TOWN[c]; if (!T) return townRows(c).map(r => r[0]);
+  const first = t => T[t].reduce((m, f) => (f.properties.code < m ? f.properties.code : m), '~');
+  return Object.keys(T).sort((x, y) => first(x).localeCompare(first(y)));
+};
+const countiesAll = () => RG_ORDER().flatMap(k => REGIONS[k].counties).filter(c => townsOf(c).length);
+function fillCounties() {   // 已經選好的不清掉
+  const sc = $('selCounty'), v = sc.value, L = countiesAll(); if (L.length && sc.options.length !== L.length + 1) { sc.innerHTML = '<option value="">縣市</option>' + L.map(c => `<option>${esc(c)}</option>`).join(''); sc.value = v; if (sc.value !== v) sc.value = ''; }
+  if (!sc.value && REGION !== 'hc' && REGIONS[REGION].counties.length === 1) sc.value = REGIONS[REGION].counties[0];
+  const st = $('selTown'), t = st.value; if (st.options.length < 2 || !t) { fillTowns(); if (t) st.value = t; } else fillVills();
+}
+function waitFor(o) {   // o：{ title, ll 中心點, run 資料到了要做的事, drink, hash }
+  if (WANT?.hash && !o.hash) dropHash();
+  WANT = { ...o, pend: PEND }; ENTRY = o.drink || PEND?.shop ? 'drink' : 'home';
+  if (PKS.on) closeInfo(); if (PN !== 'home') showPanel('home');
+  setView('wait'); syncWait(); waitCam();
+}
+function waitCam() { if (map && WANT?.ll) { flyPt(WANT.ll, 11, mapPad(), reduceMotion ? 0 : 1500, { pitch: 0, bearing: 0 }); ripple(WANT.ll, true); } }
+const dropHash = () => history.replaceState(null, '', location.pathname + location.search);
+function settle() {   // 資料到齊：先補飲料頁的清單，再做最後一次想看的。人在別的面板時先不打擾，回來再做
+  if (!STAGE1_DONE) return;
+  const L = [...LATE.values()]; LATE.clear(); L.forEach(f => f());
+  if (!$('findList').hidden) findRun();
+  if (!WANT || PN !== 'home') return;
+  const w = WANT; WANT = null; clearRipple(); withPend(w.pend, w.run);
+  if (PVIEW === 'wait') { setView(ENTRY); $('geoMsg').textContent = `沒有找到「${w.title}」的資料，請重新選一次。`; }   // 沒有結果就退回原本的畫面
+}
+const DEAD = '這個瀏覽器可能不支援立體地圖（WebGL）。請重新整理，或換一個瀏覽器打開。';
+function syncWait() {
+  const dead = LOAD.dead, bad = dead || LOAD.bad.length > 0, w = WANT, note = $('loadNote');
+  if (w) {
+    $('pdTitle').textContent = w.title; $('pdH').textContent = dead ? '地圖打不開' : bad ? '資料沒有載到' : w.drink ? '正在找這瓶飲料的水從哪裡來' : '正在找這裡的水從哪裡來';
+    $('pdN').textContent = dead ? DEAD : bad ? '網路可能斷了。你選的還留著，連上以後會自動補讀，也可以按「再試一次」。' : `已載入 ${LOAD.n} 份，共 ${LOAD.of} 份資料`;
+    $('pdBar').firstElementChild.style.transform = `scaleX(${LOAD.n / LOAD.of})`;
+  }
+  $('pendCard').classList.toggle('bad', bad); $('pdRetry').hidden = !bad;
+  const t = dead ? DEAD : bad ? '有些資料沒有載到，網路可能斷了。' : STAGE1_DONE ? '' : PVIEW === 'drink' ? '瓶裝飲料和工廠還在載入，手搖飲可以先選。' : PVIEW === 'home' && RG_MOVED ? `${REGIONS[REGION].name}的淨水場和水路還在載入，可以先選鄉鎮市區。` : '';
+  note.hidden = !t || PVIEW === 'wait'; note.classList.toggle('bad', bad); if (note.firstElementChild.textContent !== t) note.firstElementChild.textContent = t; $('lnRetry').hidden = !bad;
+}
+function bindDoors() {
+  document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => setView(b.dataset.go); });
+  document.querySelectorAll('[data-try]').forEach(b => { b.onclick = () => tryDemo(b.dataset.try); });
+  $('pdRetry').onclick = $('lnRetry').onclick = () => (LOAD.dead ? location.reload() : LOAD.again?.());
+  const t = window.__tap; window.__tap = null; window.__up = true; if (t) { t.classList.remove('tapped'); t.click(); }   // 程式載好之前就按的那一下
+}
+function waitHash() {   // 分享的連結（#v 開頭是村里代碼）：先飛到那個鄉鎮
+  const m = /^#v(\d{8})\d*$/.exec(location.hash); if (!m || STAGE1_DONE || WANT || PVIEW !== 'start') return;
+  for (const [c, L] of Object.entries(D.places?.towns || {})) { const x = L.find(r => r[1] === m[1]); if (x) return waitFor({ title: c + x[0], ll: [x[2], x[3]], hash: 1, run: readHash }); }
 }
 
 /* ================= 索引 ================= */
@@ -218,7 +297,7 @@ function initRegion() {
 }
 // 換地區：限制可拖曳範圍、切換只屬於某一區的面板內容；fly＝鏡頭飛到該區全景
 function setRegion(rg, fly) {
-  if (!REGIONS[rg]) return;
+  if (!REGIONS[rg]) return; RG_MOVED = true;
   const changed = rg !== REGION; REGION = rg;
   syncRegionUI();
   if (map) {
@@ -227,7 +306,7 @@ function setRegion(rg, fly) {
   }
   buildParks(); if (!OVER() || SEL || fly) loadDetail(rg);
   if (changed) { MIX_I = -1; applyToggles(); if (!SEL) renderCards(); buildFacList(); }
-  syncBadges(); syncDemoBtn();
+  syncBadges(); syncDemoBtn(); syncWait();
   TEA_RG_CBS.forEach(fn => { try { fn(REGION); } catch (e) { /* noop */ } });
 }
 function syncRegionUI() {
@@ -243,7 +322,7 @@ function switchRegion(rg) {
   clearSel(); setRegion(rg, true);
   history.replaceState(null, '', rg === 'hc' ? location.pathname + location.search : '#' + rg);
   const sc = $('selCounty'), cs = REGIONS[rg].counties;
-  sc.value = cs.length === 1 && TOWN[cs[0]] ? cs[0] : ''; fillTowns();
+  sc.value = cs.length === 1 && townsOf(cs[0]).length ? cs[0] : ''; fillTowns();
 }
 function clearSel() {
   setTimeout(paintSubs, 0);
@@ -415,11 +494,12 @@ function makeMap() {
   map = window.__map = new maplibregl.Map({ container: 'map', style, ...REGIONS[REGION].view, ...(allTw ? { pitch: 0, bearing: 0 } : {}), maxPitch: 70, maxBounds: TW_LOCK, attributionControl: false, dragRotate: true, cooperativeGestures: false });
   map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: '地形：內政部地政司 2026 年 20 公尺數值地形（部分 Copernicus DEM）｜地面：© ESA WorldCover 2021（CC BY 4.0）｜河川、道路：© OpenStreetMap 貢獻者（ODbL）｜其他：內政部、水利署、環境部' }), 'bottom-right');
   const foldAttr = () => { const at = document.querySelector('.maplibregl-ctrl-attrib'); if (at) { at.classList.remove('maplibregl-compact-show'); at.removeAttribute('open'); } };
-  map.once('load', foldAttr); map.once('idle', foldAttr);   // 版權列預設收成 i 按鈕，不蓋住圖例
+  map.once('load', foldAttr); map.once('idle', foldAttr); map.once('styledata', foldAttr); map.once('sourcedata', foldAttr);   // 版權列預設收成 i 按鈕，不蓋住圖例
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
   if (allTw) map.fitBounds(TW_B, { padding: mapPad(), pitch: 0, bearing: 0, duration: 0 });
   map.on('styleimagemissing', e => makeImage(e.id));
-  map.on('load', () => { MAP_READY = true; bindMapEvents(); buildMovMarkers(); buildBadges(); applyToggles(); startLoop(); if (STAGE1_DONE) { pushStage1Sources(); readHash(); } if (STAGE2_DONE) pushStage2Sources(); loadBaseVectors(); if (allTw) twView(0); renderCards(); paintFocus(); TEA_CBS.splice(0).forEach(fn => fn()); });
+  // 用 style.load，不用 load：load 要等畫面裡的底圖全部到齊，網路慢時水路會晚十幾秒才畫
+  map.once('style.load', () => { MAP_READY = true; bindMapEvents(); buildMovMarkers(); buildBadges(); applyToggles(); startLoop(); if (STAGE1_DONE) { pushStage1Sources(); readHash(); } if (STAGE2_DONE) pushStage2Sources(); loadBaseVectors(); if (allTw && !SEL && !WANT && !PKS.on && !RG_MOVED) twView(0); renderCards(); paintFocus(); TEA_CBS.splice(0).forEach(fn => fn()); });
   map.on('zoom', syncMovMarkers); map.on('zoom', syncOver);
   map.on('moveend', autoRegion);
   map.on('error', e => { const m = e && e.error && e.error.message; (window.__errs ||= []).push(m); console.warn('地圖錯誤', m); });
@@ -619,6 +699,7 @@ function showPanel(name) {
   PN = name || null;
   document.body.classList.toggle('pn-closed', !PN);
   document.querySelectorAll('.pn').forEach(p => { p.hidden = p.id !== 'pn-' + PN; });
+  if (PN === 'home' && WANT && STAGE1_DONE) setTimeout(settle, 0);
   if ($('grab')) { $('grab').hidden = !PN; if (narrow() && PN && PN !== 'home') sheet('mid'); else if (narrow() && PN) sheet(PVIEW === 'start' ? 'low' : 'mid'); }
   document.querySelectorAll('.rail [data-pn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pn === (PN))));
 }
@@ -977,11 +1058,9 @@ function buildUI() {
   buildPhone();
   for (const F of PEN().facilities) PENF.set(F.id, F);
   for (const F of D.pen2?.facilities || []) if (!PENF.has(F.id)) PENF.set(F.id, { ...F, p2: 1 });
-  showPanel('home');
+  showPanel('home'); setView(PVIEW);
   $('backBtn').onclick = goBack;
   document.querySelectorAll('[data-pnback]').forEach(b => b.onclick = () => showPanel('home'));
-  document.querySelectorAll('[data-go]').forEach(b => b.onclick = async () => { if (!STAGE1_DONE) await loadStage1(); setView(b.dataset.go); });
-  document.querySelectorAll('[data-try]').forEach(b => b.onclick = async () => { if (!STAGE1_DONE) await loadStage1(); tryDemo(b.dataset.try); });
   document.querySelectorAll('[data-res]').forEach(b => b.onclick = () => setView('result'));
   $('lastBtn').onclick = () => LAST && LAST.go();
   $('pn-home').addEventListener('scroll', followScroll, { passive: true });
@@ -992,20 +1071,13 @@ function buildUI() {
   buildEntries();
   // 選單：縣市清單照地區排；選了別區的縣市就換到那一區
   const sc = $('selCounty'), st = $('selTown'), sv = $('selVill');
-  sc.innerHTML = '<option value="">縣市</option>' + RG_ORDER().flatMap(k => REGIONS[k].counties).filter(c => TOWN[c]).map(c => `<option>${esc(c)}</option>`).join('');
-  if (REGION !== 'hc' && REGIONS[REGION].counties.length === 1) sc.value = REGIONS[REGION].counties[0];
-  fillTowns();
+  fillCounties();
   sc.onchange = () => {
     fillTowns();
     const rg = sc.value && countyRg(sc.value);
     if (rg && rg !== REGION) { clearSel(); setRegion(rg, true); syncDemoBtn(); history.replaceState(null, '', rg === 'hc' ? location.pathname + location.search : '#' + rg); }
   };
-  st.onchange = () => {
-    const list = (TOWN[sc.value] || {})[st.value] || [];
-    sv.innerHTML = '<option value="">選村里（可不選）</option>' + list.map(f => `<option value="${f.properties.code}">${esc(f.properties.v)}</option>`).join('');
-    sv.disabled = !list.length;
-    if (st.value) selectTown(sc.value, st.value);
-  };
+  st.onchange = () => { fillVills(); if (st.value) selectTown(sc.value, st.value); };
   sv.onchange = () => withPend(SEL?.shop ? { shop: SEL.shop } : null, () => { if (sv.value) selectVillage(sv.value); else if (st.value) selectTown(sc.value, st.value); });
   $('geoBtn').onclick = () => locate();
   buildFacList();
@@ -1036,12 +1108,17 @@ function buildUI() {
   accordion(); buildFind(); buildSheet(); syncLegend();
   syncRegionUI();
   renderCards();   // 還沒選地方時，水情先列這一區相關的水庫
+  buildParks(); buildBadges();   // 園區清單、縣市標籤不等底圖和其他資料
   keepState();
+}
+function fillVills() {
+  const sv = $('selVill'), v = sv.value, list = (TOWN[$('selCounty').value] || {})[$('selTown').value] || [];
+  sv.innerHTML = '<option value="">選村里（可不選）</option>' + list.map(f => `<option value="${f.properties.code}">${esc(f.properties.v)}</option>`).join('');
+  sv.disabled = !list.length; if (list.some(f => f.properties.code === v)) sv.value = v;
 }
 function fillTowns() {
   const sc = $('selCounty'), st = $('selTown'), sv = $('selVill');
-  const T = TOWN[sc.value] || {}, first = t => T[t].reduce((m, f) => (f.properties.code < m ? f.properties.code : m), '~');   // 鄉鎮依官方代碼排序
-  st.innerHTML = '<option value="">選鄉鎮市區</option>' + Object.keys(T).sort((x, y) => first(x).localeCompare(first(y))).map(t => `<option>${esc(t)}</option>`).join('');
+  st.innerHTML = '<option value="">選鄉鎮市區</option>' + townsOf(sc.value).map(t => `<option>${esc(t)}</option>`).join('');
   st.disabled = !sc.value; sv.innerHTML = '<option value="">選村里（可不選）</option>'; sv.disabled = true;
 }
 function syncPlay() {
@@ -1066,7 +1143,8 @@ function selectVillage(code, fromHash, label) {
   onSelect();
 }
 function selectTown(county, town) {
-  const feats = (TOWN[county] || {})[town] || []; if (!feats.length) return;
+  if (!STAGE1_DONE) return waitFor({ title: (PEND?.shop ? `${shopName(PEND.shop)}・` : '') + county + town, ll: townAt(county, town), run: () => pickPlace(county, town) });
+  const feats = (TOWN[county] || {})[town] || []; if (!feats.length) { $('geoMsg').textContent = `${county}${town}的資料沒有載到，請重新整理再試一次。`; return; }
   const plants = []; let anyTbd = false; const notes = new Set();
   for (const f of feats) { for (const p of f.properties.plants) if (!plants.includes(p)) plants.push(p); if (f.properties.conf !== '官方資料') anyTbd = true; if (f.properties.note) notes.add(f.properties.note); }
   const nIn = id => feats.filter(f => f.properties.plants.includes(id)).length; plants.sort((a, b) => nIn(b) - nIn(a));   // 供最多村里的淨水場排前面
@@ -1622,6 +1700,7 @@ function buildFacList() {
   $('facSub').textContent = REGIONS[rg] ? `${REGIONS[rg].name}的飲料工廠` : '飲料工廠';
   buildChainList();
   $('facSub').hidden = rg === 'hc'; if (rg === 'hc') { box.innerHTML = ''; return; }
+  if (!STAGE1_DONE) { box.innerHTML = SK('工廠名單載入中'); return; }
   if (!F.length) { box.innerHTML = '<p class="fine">這一區還沒有整理飲料工廠。</p>'; return; }
   const n = {}; F.forEach(f => { n[f.properties.cat] = (n[f.properties.cat] || 0) + 1; });
   const byTown = new Map(); F.forEach(f => { const t = f.properties.town; if (!byTown.has(t)) byTown.set(t, []); byTown.get(t).push(f.properties); });
@@ -1849,6 +1928,7 @@ function locate(shop) {   // shop：在手搖飲的表單裡按定位
   navigator.geolocation.getCurrentPosition(async pos => {
     btn.disabled = false;
     const pt = [pos.coords.longitude, pos.coords.latitude];
+    if (!STAGE1_DONE) { msg('知道你在哪裡了，正在載入村里資料…'); if (map) { flyPt(pt, 11, mapPad(), reduceMotion ? 0 : 1500, { pitch: 0, bearing: 0 }); } await loadStage1(); }
     const tw = D.towns.features.find(x => inGeom(pt, x.geometry)); if (tw) await loadDetail(rgOf(tw.properties));
     const f = D.vill.features.find(x => hasPoly(x) && inGeom(pt, x.geometry));
     const snap = [Math.round(pt[0] / .005) * .005, Math.round(pt[1] / .005) * .005];
@@ -1983,7 +2063,7 @@ function autoRegion() {
   syncBadges();
   if (ov !== WAS_OVER) { WAS_OVER = ov; renderCards(); syncLayerUI(); }
 }
-const ALERT_OF = rg => (rg === 'hc' ? D.alert : D[rg]?.alert);
+const ALERT_OF = rg => (rg === 'hc' ? D.alert : D[rg]?.alert || D.alerts?.regions?.[rg]);
 const RES_IDS = rg => (rg === 'hc' ? ['r-10401', 'r-10405', 'r-10201', 'r-10501'] : D[rg]?.resIntro?.ids || (rg === 'kh' ? ['r-30503', 'r-30802', 'r-kh-cq', 'r-kh-fs'] : [])).filter(id => NODE.has(id));
 const BADGE_AT = { hc: [121.42, 24.98], ml: [121.2, 24.4], tn: [121.0, 23.28], kh: [121.0, 22.72] };   // 徽章放在各區東邊的山區（全台視角時那裡沒有畫水路），不被左邊面板蓋住
 const MAIN_RES = { hc: 'r-10405', ml: 'r-10501', tn: 'r-30502', kh: 'r-30503' };
@@ -1994,8 +2074,7 @@ let BADGES = [];
 function syncBadges() { const on = OVER(), pin = PVIEW === 'drink' && PN === 'home' && !SEL; BADGES.forEach(b => { b.el.hidden = !on || pin; }); PINS.forEach(e => { e.hidden = !pin; }); }
 function demoJourney(rg) {
   const [c, t] = DEMO[rg] || []; if (!TOWN[c]?.[t]) return;
-  showPanel('home');
-  const sc = $('selCounty'); sc.value = c; fillTowns(); $('selTown').value = t; $('selTown').onchange();
+  showPanel('home'); pickPlace(c, t);
   setTimeout(() => { if (SEL && SEL.town === t) { unlockAudio(); journeyTour(false); } }, 2200);
 }
 /* ================= 兩個入口：我家的水、飲料的水 ================= */
@@ -2058,6 +2137,7 @@ function showPkg(k) {
     $('pkgList').innerHTML = `<div class="sub">手搖杯</div><p class="fine">先選哪一家，再選你在哪裡買的。</p><div class="cogrid">${SHOP().list.map(s => `<button type="button" data-shop="${esc(s.k)}"><b>${esc(s.n)}</b><small>${s.items ? s.items.length + ' 個品項' : '選地方'}</small></button>`).join('')}</div>`;
     $('pkgList').querySelectorAll('[data-shop]').forEach(b => b.onclick = () => openShop(b.dataset.shop)); return;
   }
+  if (!STAGE1_DONE) { $('pkgGrid').querySelectorAll('[data-pkg]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pkg === k))); $('pkgList').innerHTML = SK('這種包裝的飲料載入中'); LATE.set('pkg', () => showPkg(k)); return; }
   const P = PKG.find(x => x.k === k), items = drinkProducts().filter(i => i.pkg === k);
   $('pkgGrid').querySelectorAll('[data-pkg]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pkg === k)));
   const nUnknown = allFactories().length - new Set(drinkProducts().map(i => i.fac)).size;
@@ -2070,6 +2150,7 @@ function showPkg(k) {
 function facSearch() {
   const q = $('facSearch').value.trim().replace(/股份有限公司|有限公司|公司/g, ''), box = $('facResults');
   if (!q) { box.innerHTML = ''; return; }
+  if (!STAGE1_DONE) { box.innerHTML = SK('工廠名單載入中'); LATE.set('fac', facSearch); return; }
   const hit = allFactories().filter(x => x.name.includes(q) || (x.maker || '').includes(q)).slice(0, 30);
   box.innerHTML = hit.length ? hit.map((x, n) => `<button type="button" data-fi="${n}"><span>${esc(x.name)}<small>${esc(x.sub)}</small></span></button>`).join('')
     : '<p class="fine">找不到。目前只收新竹、苗栗、臺南、高雄登記生產飲料的工廠；製造廠也可能登記在其他縣市。</p>';
@@ -2078,12 +2159,11 @@ function facSearch() {
 function buildEntries() {
   $('pkgGrid').innerHTML = PKG.map(P => `<button type="button" data-pkg="${P.k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${P.svg}</svg><span>${esc(P.name)}</span><small></small></button>`).join('');
   const NP = drinkProducts().reduce((a, i) => (a[i.pkg] = (a[i.pkg] || 0) + 1, a), {});
-  $('pkgGrid').querySelectorAll('[data-pkg]').forEach(b => { const cup = b.dataset.pkg === 'cup', n = cup ? SHOP().list.length - 1 : NP[b.dataset.pkg] || 0; b.classList.toggle('none', !n); b.querySelector('small').textContent = n ? `目前收錄 ${n} ${cup ? '家店' : '項'}` : '還沒有收錄'; });
+  $('pkgGrid').querySelectorAll('[data-pkg]').forEach(b => { const cup = b.dataset.pkg === 'cup', n = cup ? SHOP().list.length - 1 : NP[b.dataset.pkg] || 0; b.classList.toggle('none', !n); b.querySelector('small').textContent = n ? `目前收錄 ${n} ${cup ? '家店' : '項'}` : STAGE1_DONE ? '還沒有收錄' : '載入中'; if (!STAGE1_DONE) b.classList.remove('none'); });
   $('pkgGrid').querySelectorAll('[data-pkg]').forEach(b => b.onclick = () => showPkg(b.dataset.pkg));
   $('facSearch').oninput = facSearch; buildDrinkTabs();
   const F = allFactories(), by = {}; F.forEach(x => { by[x.rg] = (by[x.rg] || 0) + 1; });
-  $('facCount').textContent = `可以找 ${F.length} 間工廠：` + RG_ORDER().filter(rg => by[rg]).map(rg => `${REGIONS[rg].name} ${by[rg]}`).join('、') + '。';
-  if (!SEL) setView('start');
+  $('facCount').textContent = !STAGE1_DONE ? '工廠名單載入中。' : `可以找 ${F.length} 間工廠：` + RG_ORDER().filter(rg => by[rg]).map(rg => `${REGIONS[rg].name} ${by[rg]}`).join('、') + '。';
 }
 
 /* ================= 12-23 改版：首頁兩個入口、結果頁「先講結論，再講過程」 =================
@@ -2099,26 +2179,29 @@ const reSel0 = s => (s.kind === 'fac' ? () => selectChain(s.plants) : s.kind ===
 const prodName = p => String(p?.name || '').replace(/（.*）/, '');
 const selName = s => (s.shop ? `${shopName(s.shop)}（${s.town}）` : prodName(s.product) || s.drink || (s.kind === 'fac' ? (s.plants.length > 1 ? `${s.plants.length} 家飲料工廠` : CHAIN.get(s.plants[0])?.short) : s.kind === 'plant' ? plantName(s.plants[0]) : s.kind === 'vill' ? s.name.replace('・', '') : s.name));
 function setView(v) {
+  if (v !== 'wait' && WANT) { if (WANT.hash) dropHash(); WANT = null; clearRipple(); }
   PVIEW = v; if (v === 'home' || v === 'drink') ENTRY = v;
-  $('startBox').hidden = v !== 'start'; $('entryHome').hidden = v !== 'home'; $('entryDrink').hidden = v !== 'drink'; $('entryPark').hidden = v !== 'park'; $('journeyCard').hidden = v !== 'result';
+  $('startBox').hidden = v !== 'start'; $('entryHome').hidden = v !== 'home'; $('entryDrink').hidden = v !== 'drink'; $('entryPark').hidden = v !== 'park'; $('journeyCard').hidden = v !== 'result'; $('pendCard').hidden = v !== 'wait';
   $('dock').dataset.view = v;
-  $('backBtn').hidden = v === 'start'; $('backTxt').textContent = v === 'result' ? (ENTRY !== 'drink' ? '換一個地方' : SEL?.shop ? '換一杯飲料' : '換一瓶飲料') : '首頁';
+  $('backBtn').hidden = v === 'start'; $('backTxt').textContent = v === 'result' || v === 'wait' ? (ENTRY !== 'drink' ? '換一個地方' : SEL?.shop || WANT?.pend?.shop ? '換一杯飲料' : '換一瓶飲料') : '首頁';
   syncDemoBtn(); if (narrow()) sheet(v === 'start' ? 'low' : 'mid');
   $('lastBtn').hidden = !(v === 'start' && LAST); if (LAST) $('lastBtn').textContent = `回到剛才看的：${LAST.name}`;
   document.querySelectorAll('[data-res]').forEach(b => { b.hidden = !SEL; if (SEL) b.textContent = `回到剛才的結果：${selName(SEL)}`; });
   PROG = performance.now() + 500; $('pn-home').scrollTop = 0; syncWalk(); syncBadges();
   if (v === 'drink' && !SEL && MAP_READY && OVER()) twView(reduceMotion ? 0 : 900);
+  syncWait();
 }
 function goBack() {
   if (PKS.on) closeInfo();
-  if (PVIEW === 'result') { jtStop(); setView(ENTRY); return; }
+  if (PVIEW === 'result' || PVIEW === 'wait') { jtStop(); setView(ENTRY); return; }
   if (SEL) { LAST = { name: selName(SEL), go: reSel(SEL) }; clearSel(); }
   setView('start'); resetPad(); twView(reduceMotion ? 0 : 1400);
 }
 function tryDemo(k) {   // 首頁的「試試」：直接看到結果
-  if (k === 'park') { setView('park'); return openPk('pk-hsp'); }
+  if (k === 'park') { setView('park'); if (!D.pk) { PARK0 = true; return; } return openPk('pk-hsp'); }
+  if (k === 'drink' && !STAGE1_DONE) return waitFor({ title: '榮泉彈珠汽水', ll: [120.294, 22.638], drink: 1, run: () => tryDemo('drink') });
   if (k === 'drink') { const it = drinkProducts().find(i => i.cid === 'fc-rongquan'); return it ? it.go() : selectChain(['fc-rongquan']); }
-  $('selCounty').value = '高雄市'; fillTowns(); $('selTown').value = '三民區'; $('selTown').onchange();
+  pickPlace('高雄市', '三民區');
 }
 
 /* ---------- 數字 ---------- */
@@ -2211,8 +2294,8 @@ function renderSummary() {
     : SEL.kind === 'plant' ? `供水範圍有 ${SEL.feats.length} 個村里，在地圖上標出來了。`
     : pn.length === 1 ? `水在${plantName(pids[0])}處理乾淨，再送到${HOMEW()}。`
       : `${off ? '' : '可能'}由${pn.slice(0, 4).join('、')}${pn.length > 4 ? '等' : ''} ${pn.length} 座淨水場一起供水，今天哪一座送得多，看當天調度。`;
-  const parts = [R.river >= .1 && `河道 ${kmStr(R.river)}`, R.pipe >= .1 && `管線 ${kmStr(R.pipe)}`, R.home >= .1 && `淨水場到${HOMEW()} ${kmStr(R.home)}`].filter(Boolean);
-  const F = [P?.milk && MILK, fw, H && cupFact(), shareFact(PRIMARY), R.all >= .3 && { v: `約 ${kmStr(R.all)}`, t: `從${S.from || '取水的地方'}到${SEL.kind === 'plant' ? '淨水場' : HOMEW()}${pids.length > 1 ? `（走${plantName(PRIMARY)}這條）` : ''}`, s: `${parts.length > 1 ? parts.join('＋') + '。' : ''}${R.spec ? '原水管照官方說明的路線量；送到' + HOMEW() + '的管線沒有公開，' : '管線沒有公開，'}${R.road ? '沿道路推定' : '用直線估'}`, c: '推定' }, waterFact(PRIMARY)];
+  const wait = roadWait(PRIMARY), parts = [R.river >= .1 && `河道 ${kmStr(R.river)}`, R.pipe >= .1 && `管線 ${kmStr(R.pipe)}`, R.home >= .1 && `淨水場到${HOMEW()} ${kmStr(R.home)}`].filter(Boolean);
+  const F = [P?.milk && MILK, fw, H && cupFact(), shareFact(PRIMARY), R.all >= .3 && { v: wait ? '計算中' : `約 ${kmStr(R.all)}`, t: `從${S.from || '取水的地方'}到${SEL.kind === 'plant' ? '淨水場' : HOMEW()}${pids.length > 1 ? `（走${plantName(PRIMARY)}這條）` : ''}`, s: wait ? '街道資料載入中，好了會自動補上距離。' : `${parts.length > 1 ? parts.join('＋') + '。' : ''}${R.spec ? '原水管照官方說明的路線量；送到' + HOMEW() + '的管線沒有公開，' : '管線沒有公開，'}${R.road ? '沿道路推定' : '用直線估'}`, c: '推定' }, waterFact(PRIMARY)];
   $('sumFacts').innerHTML = F.filter(Boolean).map(factHTML).join('');
   const src = Array.isArray(P?.src) ? P.src : /^https?:[^；\s]+$/.test(P?.src || '') ? ['產品頁', P.src] : null, nt = [P?.note && esc(P.note), drink && fw.x && esc(fw.x) + (fw.xu ? `（${extA(fw.xu[1], fw.xu[0])}）` : ''), src && `哪間工廠做的：${extA(src[1], src[0])}`].filter(Boolean);
   if (nt.length) { note.hidden = false; note.innerHTML = nt.join('<br>'); }
@@ -2462,18 +2545,17 @@ const RG_COL = { hc: ['#b9e0dc', '#2a7d78'], ml: ['#efd3de', '#a34f74'], tn: ['#
 const RG_DOT = { hc: [121.06, 24.74], ml: [120.86, 24.49], tn: [120.34, 23.17], kh: [120.57, 22.93] };
 const RG_DRINK = { hc: '主要喝頭前溪和寶山、寶二水庫', ml: '主要喝永和山、明德水庫', tn: '主要喝曾文、烏山頭、南化水庫', kh: '主要喝高屏溪' };
 const RG_RES = { hc: ['r-10401', 'r-10405'], ml: ['r-10501'], tn: ['r-30502', 'r-30503', 'r-30504'], kh: ['r-30503'] };   // 有蓄水率、這區在喝的水庫
-function resAvg(rg) { const L = (RG_RES[rg] || D[rg]?.resIntro?.ids || []).map(id => RESV.get(id.slice(2))).filter(r => r && r.pct != null); return L.length ? L.reduce((a, r) => a + r.storage_10k_m3, 0) / L.reduce((a, r) => a + r.capacity_10k_m3, 0) * 100 : null; }
+function resAvg(rg) { const ids = RG_RES[rg] || D[rg]?.resIntro?.ids || D.places?.regions?.[rg]?.r || []; if (!STAGE1_DONE && ids.some(id => !RESV.has(id.slice(2)))) return null; const L = ids.map(id => RESV.get(id.slice(2))).filter(r => r && r.pct != null); return L.length ? L.reduce((a, r) => a + r.storage_10k_m3, 0) / L.reduce((a, r) => a + r.capacity_10k_m3, 0) * 100 : null; }
 const fullTxt = p => (p == null ? '' : p >= 95 ? '水庫幾乎全滿' : `水庫約 ${Math.round(p / 10)} 成滿`);
 function rgWord(rg) { const lr = ALERT_OF(rg)?.latest_record, L = lr && LIGHT[lr.level], f = fullTxt(resAvg(rg)); const a = L ? (noCutSince(rg) ? '沒有限水' : L.name.split('・')[1]) : ''; return { col: L?.color || '#8e8e93', a, f, t: [a, f].filter(Boolean).join('，'), tip: L ? `燈號是最近一次通報（${dTxt(lr.date)}，${L.name}）` : '' }; }
 const rgCount = rg => {   // 用位置算：南化、曾文水庫的資料放在高雄檔裡，但人在臺南
   const P = D.counties.features.filter(f => REGIONS[rg].counties.includes(f.properties.name));
   return D.nodes.features.filter(f => !String(f.properties.kind).startsWith('desal') && P.some(c => inGeom(f.geometry.coordinates, c.geometry))).length;
 };
-async function goRegion(rg) {
-  if (!STAGE1_DONE) await loadStage1();
+function goRegion(rg) {
   setRegion(rg, true); if (PVIEW !== 'start' && PVIEW !== 'home') return;
   if (PN !== 'home') return; setView('home');
-  const cs = REGIONS[rg].counties; $('selCounty').value = cs.length === 1 && TOWN[cs[0]] ? cs[0] : ''; fillTowns(); syncDemoBtn();
+  const cs = REGIONS[rg].counties; $('selCounty').value = cs.length === 1 && townsOf(cs[0]).length ? cs[0] : ''; fillTowns(); syncDemoBtn();
 }
 const RG_LBL = { kl: [121.86, 25.24], tp: [121.55, 25.1], nt: [121.72, 24.9], ty: [121.2, 24.97], hc: [121.13, 24.7], ph: [119.6, 23.38], km: [120.02, 24.62], lc: [120.42, 25.2] };   // 擠在一起的、離太遠的挪開一點
 const RG_FAR = { km: '在地圖左邊海外', lc: '在地圖上方海外' };
@@ -2494,7 +2576,7 @@ function syncOver() {
   document.body.classList.toggle('over', o); document.body.classList.toggle('tight', o && map.project([121, 24]).y - map.project([121, 25]).y < 130);
   if (o === OV) return; OV = o; syncBadges(); paintFocus(); $('stage')?.setAttribute('aria-label', o ? '台灣水路地圖' : `${REGIONS[REGION].name}水路地圖`);
 }
-function syncDemoBtn() { const b = $('demoGo'), d = DEMO[REGION]; if (!b || !d) return; b.textContent = `先看範例：${d[0]}${d[1]}`; b.hidden = !!SEL; b.onclick = () => { const s = $('selCounty'); s.value = d[0]; fillTowns(); $('selTown').value = d[1]; $('selTown').onchange(); }; }
+function syncDemoBtn() { const b = $('demoGo'), d = DEMO[REGION]; if (!b || !d) return; b.textContent = `先看範例：${d[0]}${d[1]}`; b.hidden = !!SEL; b.onclick = () => pickPlace(d[0], d[1]); }
 
 /* ---------- 常駐圖例：跟著目前畫面換內容 ---------- */
 const LG = {
@@ -2537,9 +2619,9 @@ let FIDX = null, FHIT = [], FCUR = -1;
 const fNorm = s => String(s || '').replace(/台/g, '臺').replace(/[\s・（）()]/g, '').toLowerCase();
 function findIndex() {
   if (FIDX) return FIDX; const L = [], add = (t, k, w, keys, go, sub) => L.push({ t, k, w, keys: keys.map(fNorm), go, sub });
-  for (const c of RG_ORDER().flatMap(k => REGIONS[k].counties)) for (const t in TOWN[c] || {}) {
+  for (const c of RG_ORDER().flatMap(k => REGIONS[k].counties)) for (const t of townsOf(c)) {
     add(`${c}${t}`, '地方', 0, [c + t, c.replace(/[市縣]$/, '') + t, t], () => pickPlace(c, t));
-    for (const f of TOWN[c][t]) { const p = f.properties; add(`${c}${t}${p.v}`, '地方', 3, [p.v, t + p.v, c + t + p.v, c.replace(/[市縣]$/, '') + t + p.v], () => selectVillage(p.code)); }
+    for (const f of TOWN[c]?.[t] || []) { const p = f.properties; add(`${c}${t}${p.v}`, '地方', 3, [p.v, t + p.v, c + t + p.v, c.replace(/[市縣]$/, '') + t + p.v], () => selectVillage(p.code)); }
   }
   for (const i of drinkProducts()) add(prodName(i), '飲料', 1, [i.name, i.brand], i.go, `${String(i.spec).replace(/（.*）/, '')}・${i.fac}`);
   for (const s of SHOP().list) {
@@ -2551,9 +2633,8 @@ function findIndex() {
   for (const n of D.nodes.features.map(f => f.properties)) if (!n.dup && !String(n.kind).startsWith('desal')) add(n.name.replace(/（.*?）/g, ''), KIND[n.kind] || '設施', 2, [n.name], () => { openNode(n.id); if (map) { flyPt([n.lon, n.lat], 12.6, mapPad(true), reduceMotion ? 0 : 1400, TOP); ripple([n.lon, n.lat]); } }, REGIONS[rgOf(n)]?.name);
   return (FIDX = L);
 }
-function pickPlace(c, t) { if (PN !== 'home') showPanel('home'); $('selCounty').value = c; fillTowns(); $('selTown').value = t; $('selTown').onchange(); }
+function pickPlace(c, t) { if (PN !== 'home') showPanel('home'); $('selCounty').value = c; fillTowns(); $('selTown').value = t; fillVills(); selectTown(c, t); }
 function findRun() {
-  if (!STAGE1_DONE) { loadStage1().then(findRun); return; }
   const q = fNorm($('find').value), box = $('findList'); let L;
   if (!q) { const I = findIndex(), pick = (t, k) => I.find(x => x.t === t && x.k === k); L = [pick('高雄市三民區', '地方'), pick('新竹市東區', '地方'), pick('臺南市中西區', '地方'), pick('50嵐', '手搖飲'), I.find(x => x.k === '飲料' && x.t.includes('榮泉'))].filter(Boolean); }
   else {
@@ -2562,7 +2643,7 @@ function findRun() {
     const n = {}; L = L.filter(x => { const g = x.k === '地方' || x.k === '飲料' || x.k === '手搖飲' || x.k === '工廠' ? x.k : '設施'; return (n[g] = (n[g] || 0) + 1) <= (g === '地方' ? 6 : 4); }).slice(0, 12);
   }
   FHIT = L; FCUR = q && L.length ? 0 : -1; box.hidden = false; $('find').setAttribute('aria-expanded', 'true');
-  box.innerHTML = (q ? '' : '<li class="fh" role="presentation">試試看</li>') + (L.length ? L.map((x, i) => `<li role="option" id="fo-${i}" data-i="${i}" aria-selected="${i === FCUR}"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<em>${esc(x.k)}</em></li>`).join('') : `<li class="fh" role="presentation">找不到「${esc($('find').value.trim())}」。可以試試縣市、鄉鎮市區、淨水場、飲料或工廠名稱。手搖飲找不到店名時，搜尋「手搖飲」。</li>`);
+  box.innerHTML = (q ? '' : '<li class="fh" role="presentation">試試看</li>') + (L.length ? L.map((x, i) => `<li role="option" id="fo-${i}" data-i="${i}" aria-selected="${i === FCUR}"><b>${esc(x.t)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}<em>${esc(x.k)}</em></li>`).join('') : !STAGE1_DONE ? '' : `<li class="fh" role="presentation">找不到「${esc($('find').value.trim())}」。可以試試縣市、鄉鎮市區、淨水場、飲料或工廠名稱。手搖飲找不到店名時，搜尋「手搖飲」。</li>`) + (STAGE1_DONE ? '' : `<li class="fh" role="presentation">${q && !L.length ? `還沒找到「${esc($('find').value.trim())}」。` : ''}村里、瓶裝飲料、工廠和淨水場還在載入，好了會自動補上。</li>`);
   box.querySelectorAll('[data-i]').forEach(li => { li.onpointerdown = e => e.preventDefault(); li.onclick = () => findGo(+li.dataset.i); });
   findMark();
 }
@@ -2652,7 +2733,7 @@ function setDTab(k) {
 const syncMaker = () => { $('makerBox').hidden = DTAB === 'co' && String(COK || '').startsWith('s:'); };   // 選手搖飲時不用找製造廠
 function renderCo() {
   $('coShops').innerHTML = SHOP().list.map(s => tile('s:' + s.k, s.n, s.items ? `${s.items.length} 個品項` : '選地方', COK === 's:' + s.k)).join('');
-  $('coBrands').innerHTML = COS.map(c => { const p = coItems(c).length, f = coFacs(c).length; return p || f ? tile('b:' + c.k, c.n, p ? `${p} 項產品` : `${f} 間工廠`, COK === 'b:' + c.k) : ''; }).join('');
+  $('coBrands').innerHTML = COS.map(c => { const p = coItems(c).length, f = coFacs(c).length; return p || f || !STAGE1_DONE ? tile('b:' + c.k, c.n, !STAGE1_DONE ? '載入中' : p ? `${p} 項產品` : `${f} 間工廠`, COK === 'b:' + c.k) : ''; }).join('');
   document.querySelectorAll('[data-co]').forEach(b => b.onclick = () => pickCo(b.dataset.co, true));
 }
 function pickCo(key, scroll, name, item) {
@@ -2662,6 +2743,7 @@ function pickCo(key, scroll, name, item) {
   if (scroll) box.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
 }
 function brandPanel(c) {
+  if (!STAGE1_DONE) { $('brandPanel').innerHTML = `<div class="sub">${esc(c.n)}</div>${SK(c.n + '的產品載入中')}`; LATE.set('co', () => { if (COK === 'b:' + c.k) brandPanel(c); }); return; }
   const P = coItems(c), F = coFacs(c), el = $('brandPanel');
   el.innerHTML = `<div class="sub">${esc(c.n)}</div>` + (P.length ? `<div class="dlist">${P.map(prodRow).join('')}</div>` : '')
     + (F.length > (P.length ? 1 : 0) ? `<p class="fine cosub">${P.length ? '這家公司在地圖上的工廠' : '還沒查到哪些產品在這裡做，先從工廠看'}</p><div class="dlist">${F.map((f, n) => `<button type="button" data-fi="${n}"><span>${esc(f.name.replace(/股份有限公司/, ''))}<small>${esc(f.sub)}</small></span></button>`).join('')}</div>` : '');
@@ -2669,7 +2751,7 @@ function brandPanel(c) {
   el.querySelectorAll('[data-fi]').forEach(b => b.onclick = () => F[+b.dataset.fi].go());
 }
 function shopPanel(s, name, item) {
-  const el = $('shopPanel'), cty = RG_ORDER().flatMap(k => REGIONS[k].counties).filter(c => TOWN[c]);
+  const el = $('shopPanel'), cty = countiesAll();
   CUPSEL = { k: s.k, n: name || s.n, i: item || '' };
   const other = s.k === 'ot', c0 = SEL?.county || $('selCounty').value || '', t0 = SEL?.town || $('selTown').value || '';
   el.innerHTML = `<div class="sub" id="shopTtl"></div><p class="fine">手搖飲在店裡現泡，所以水要看你買的那家店，不看總公司。</p>`
@@ -2679,13 +2761,13 @@ function shopPanel(s, name, item) {
       <button type="button" class="shopgo" id="shopGo">看這杯水從哪裡來</button><button type="button" class="linkbtn" id="shopGeo">用我現在的位置</button>
       <p class="fine" id="shopMsg">地圖沒有分店名單，選你買飲料的地方就好。${s.src ? `品項整理自${s.src.map(x => extA(x[1], x[0])).join('、')}，以店裡菜單為準。` : ''}</p>`;
   const sc = $('shopCounty'), st = $('shopTown');
-  const fill = () => { const T = TOWN[sc.value] || {}, first = t => T[t].reduce((m, f) => (f.properties.code < m ? f.properties.code : m), '~'); st.innerHTML = '<option value="">選鄉鎮市區</option>' + Object.keys(T).sort((x, y) => first(x).localeCompare(first(y))).map(t => `<option>${esc(t)}</option>`).join(''); st.disabled = !sc.value; };
+  const fill = () => { st.innerHTML = '<option value="">選鄉鎮市區</option>' + townsOf(sc.value).map(t => `<option>${esc(t)}</option>`).join(''); st.disabled = !sc.value; };
   const sync = () => {
     $('shopTtl').textContent = shopName(CUPSEL); $('shopGo').hidden = !st.value;
     el.querySelectorAll('[data-cup]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cup === CUPSEL.i)));
     el.querySelectorAll('[data-who]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.who === CUPSEL.n)));
   };
-  sc.value = cty.includes(c0) ? c0 : ''; fill(); if (sc.value && TOWN[c0]?.[t0]) st.value = t0;
+  sc.value = cty.includes(c0) ? c0 : ''; fill(); if (sc.value && townsOf(c0).includes(t0)) st.value = t0;
   const go = () => { if (st.value) goShop(CUPSEL, sc.value, st.value); };
   sc.onchange = () => { fill(); sync(); }; st.onchange = () => { sync(); go(); }; $('shopGo').onclick = go; $('shopGeo').onclick = () => locate(CUPSEL);
   el.querySelectorAll('[data-cup]').forEach(b => b.onclick = () => { CUPSEL = { ...CUPSEL, i: CUPSEL.i === b.dataset.cup ? '' : b.dataset.cup }; sync(); });
@@ -2699,11 +2781,12 @@ function openShop(k, item, name) {   // 從搜尋或品項清單進來
   requestAnimationFrame(() => $('shopPanel').scrollIntoView({ block: 'nearest' }));
 }
 function showCat(k) {
+  if (!STAGE1_DONE) LATE.set('cat', () => showCat(k));
   const C = CATS.find(x => x.k === k), P = drinkProducts().filter(i => catOf(i) === k), U = cupItems().filter(x => x.cat === k), el = $('catList');
   $('catGrid').querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cat === k)));
   el.innerHTML = `<div class="sub">${esc(C.name)}</div>`
     + (U.length ? `<p class="fine cosub">手搖飲：下一步選你在哪裡買的</p><div class="dlist">${U.map((x, n) => `<button type="button" data-ui="${n}"><span>${esc(x.n)}<small>${esc(x.s.n)}</small></span></button>`).join('')}</div>` : '')
-    + (P.length ? `${U.length ? '<p class="fine cosub">瓶裝、盒裝：看製造廠</p>' : ''}<div class="dlist">${P.map(prodRow).join('')}</div>` : '');
+    + (P.length ? `${U.length ? '<p class="fine cosub">瓶裝、盒裝：看製造廠</p>' : ''}<div class="dlist">${P.map(prodRow).join('')}</div>` : '') + (STAGE1_DONE ? '' : SK('瓶裝飲料載入中'));
   el.querySelectorAll('[data-ui]').forEach(b => b.onclick = () => { const x = U[+b.dataset.ui]; openShop(x.s.k, x.n); });
   el.querySelectorAll('[data-pi]').forEach(b => b.onclick = () => P[+b.dataset.pi].go());
 }
@@ -2711,9 +2794,9 @@ function buildDrinkTabs() {
   const T = [...document.querySelectorAll('[data-dtab]')];
   T.forEach((b, i) => { b.onclick = () => setDTab(b.dataset.dtab); b.onkeydown = e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; e.preventDefault(); const n = T[(i + d + T.length) % T.length]; setDTab(n.dataset.dtab); n.focus(); }; });
   const n = {}; drinkProducts().forEach(i => { const k = catOf(i); n[k] = (n[k] || 0) + 1; }); cupItems().forEach(x => { n[x.cat] = (n[x.cat] || 0) + 1; });
-  $('catGrid').innerHTML = CATS.map(C => `<button type="button" data-cat="${C.k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${C.svg}</svg><span>${esc(C.name)}</span><small>目前收錄 ${n[C.k] || 0} 項</small></button>`).join('');
+  $('catGrid').innerHTML = CATS.map(C => `<button type="button" data-cat="${C.k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">${C.svg}</svg><span>${esc(C.name)}</span><small>${STAGE1_DONE ? `目前收錄 ${n[C.k] || 0} 項` : '載入中'}</small></button>`).join('');
   $('catGrid').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => showCat(b.dataset.cat));
-  renderCo(); setDTab('co'); renderTops();
+  renderCo(); setDTab(DTAB); renderTops();
 }
 
 /* ================= 12-23 刪減：水情、圖層極簡；裁罰改成跟著你的水路看；重點飲料；手機版 ================= */
@@ -2735,6 +2818,7 @@ function renderCards() {
     box.innerHTML = `<ul class="wlist">${RG_ORDER().map(rg => { const w = rgWord(rg); return `<li><button type="button" data-ovgo="${rg}"><b>${esc(REGIONS[rg].name)}</b>${ovStat(w)}<em>${esc(w.f || '')}</em></button></li>`; }).join('')}</ul><p class="fine">${wra}</p>`;
     box.querySelectorAll('[data-ovgo]').forEach(b => b.onclick = () => goRegion(b.dataset.ovgo)); return;
   }
+  if (!STAGE1_DONE) { box.innerHTML = `<p class="wnow">${ovStat(rgWord(REGION))}<em>${esc(REGIONS[REGION].name)}</em></p>${SK('水庫資料載入中')}<p class="fine">${wra}</p>`; return; }
   const w = rgWord(REGION), resAll = waterIds().filter(id => NODE.has(id) && NODE.get(id).kind === 'reservoir'), ids = resAll.filter(id => resPct(id) != null), day = ids.map(id => RESV.get(id.slice(2))?.observed?.slice(5, 10).replace('-', '/')).filter(Boolean)[0];
   box.innerHTML = `<p class="wnow">${ovStat(w)}<em>${esc(REGIONS[REGION].name)}</em></p>`
     + (ids.length ? ids.map(id => { const p = resPct(id); return `<div class="ovres"><span>${esc(NODE.get(id).name.replace(/（.*?）/g, ''))}</span><span class="bar" aria-hidden="true"><i style="width:${p}%"></i></span><b>${Math.round(p)}%</b></div>`; }).join('') : `<p class="wno">${resAll.length ? `這條水路經過${esc(resAll.map(id => NODE.get(id).name.replace(/（.*?）/g, '')).join('、'))}，但目前查不到即時蓄水率。` : '這條水路不經過水庫。'}</p>`)
@@ -2758,6 +2842,7 @@ const pensOf = pid => {
 };
 function renderPens() {
   const box = $('penBox'), pid = PRIMARY, ks = pid ? penKeys(pid) : []; box.hidden = !pid; if (box.hidden) return;
+  if (!STAGE2_DONE && ks.length) { $('penBody').innerHTML = SK('裁罰紀錄載入中'); return; }   // 還沒讀到，不能寫成沒有
   if (!ks.length) { $('penBody').innerHTML = (D.J.journeys[pid] || []).some(x => x.k === 'well') ? '<p class="penlead">這座淨水場抽地下水，沒有河的上游可以比對。</p>' : wip('這條水路的污染裁罰'); return; }
   if (!penHC(pid) && !penDone(ks)) { $('penBody').innerHTML = wip('這條水路的污染裁罰'); return; }   // 還沒比對過，不能寫成「沒有裁罰」
   const hc = penHC(pid), R = hc ? PEN() : P2(), nm = ks.map(penName).join('、'), L = pensOf(pid).sort((a, b) => b.n - a.n || String(b.last).localeCompare(a.last)), y0 = +(R.since || '2016').slice(0, 4), y1 = hc ? +String(PEN().updated_at || '2026').slice(0, 4) : penY1();
@@ -2805,9 +2890,9 @@ function renderEvents() {
 
 /* ---------- 重點飲料：入口最上面的卡片，加上地圖上的標籤 ---------- */
 const MILK = { v: '鮮乳不加水', t: '鮮乳只用生乳做。這條水路的水，用在工廠清洗和冷卻', s: '鮮乳的定義看國家標準 CNS 3056；用水去向是本站推定', c: '推定' };
-const topGo = x => () => { if (x.shop) { setDTab('co'); pickCo('s:50', true); return; } drinkProducts().find(i => i.name === x.i)?.go(); };
+const topGo = x => () => { if (x.shop) { setDTab('co'); pickCo('s:50', true); return; } if (!STAGE1_DONE) return waitFor({ title: x.i, ll: x.p, drink: 1, run: topGo(x) }); drinkProducts().find(i => i.name === x.i)?.go(); };
 function renderTops() {
-  const L = (PT().top || []).filter(x => x.shop || drinkProducts().some(i => i.name === x.i));
+  const L = (PT().top || []).filter(x => x.shop || !STAGE1_DONE || drinkProducts().some(i => i.name === x.i));
   $('topPicks').innerHTML = L.map((x, n) => `<button type="button" data-top="${n}"><b>${esc(x.s)}</b><em>${esc(x.w)}</em><small>${esc(x.y)}</small></button>`).join('');
   $('topSrc').innerHTML = `出處：${(PT().top || []).filter(x => x.u).map(x => extA(x.u[1], x.u[0])).join('、')}`;
   $('topPicks').querySelectorAll('[data-top]').forEach(b => b.onclick = topGo(L[+b.dataset.top]));
@@ -2842,6 +2927,10 @@ function syncWalk() {
   const on = narrow() && PVIEW === 'result' && !!SEL && PN === 'home' && (FOCUS != null || TOUR.on); document.body.classList.toggle('walk', on);
   if (on === WALK) return; WALK = on; if (!narrow()) return; sheet(on ? 'walk' : PVIEW === 'start' ? 'low' : 'mid'); $('pn-home').scrollTop = 0;
 }
+function renderStat() {   // 資料到齊後會再算一次
+  const known = RG_ORDER().filter(rg => rgWord(rg).a), bad = known.filter(rg => rgWord(rg).a !== '沒有限水'), sr = $('statRow'); sr.hidden = !known.length; if (!known.length) return;
+  sr.innerHTML = `<i style="background:${bad.length ? rgWord(bad[0]).col : rgWord(known[0]).col}"></i><span>${bad.length ? esc(bad.map(rg => `${REGIONS[rg].name}${rgWord(rg).a}`).join('、')) : `有資料的 ${known.length} 個地方都沒有限水`}</span><em>看水情</em>`; sr.onclick = () => showPanel('water');
+}
 function buildPhone() {
   const menu = on => { document.body.classList.toggle('menu', on); $('menuBtn').setAttribute('aria-expanded', String(on)); };
   $('menuBtn').onclick = e => { e.stopPropagation(); menu(!document.body.classList.contains('menu')); };
@@ -2849,8 +2938,7 @@ function buildPhone() {
   $('menuLegend').onclick = () => $('legendBtn').click();
   $('brandBtn').onclick = () => { if (!$('info').hidden) closeInfo(); if (PN !== 'home') showPanel('home'); if (PVIEW !== 'start') { if (SEL) { LAST = { name: selName(SEL), go: reSel(SEL) }; clearSel(); } setView('start'); } resetPad(); twView(reduceMotion ? 0 : 1200); };
   $('walkBtn').onclick = () => goStep(0, 'tap');
-  const known = RG_ORDER().filter(rg => rgWord(rg).a), bad = known.filter(rg => rgWord(rg).a !== '沒有限水'), sr = $('statRow');
-  sr.innerHTML = `<i style="background:${bad.length ? rgWord(bad[0]).col : rgWord(known[0]).col}"></i><span>${bad.length ? esc(bad.map(rg => `${REGIONS[rg].name}${rgWord(rg).a}`).join('、')) : `有資料的 ${known.length} 個地方都沒有限水`}</span><em>看水情</em>`; sr.onclick = () => showPanel('water');
+  renderStat();
   let x0 = null, y0 = 0; const js = $('jSteps');
   js.addEventListener('touchstart', e => { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
   js.addEventListener('touchend', e => { if (x0 == null || !WALK || FOCUS == null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null; if (Math.abs(dx) < 48 || Math.abs(dy) > 60) return; const k = FOCUS + (dx < 0 ? 1 : -1); if (k >= 0 && k < A.steps.length) goStep(k, 'tap'); }, { passive: true });
@@ -2886,6 +2974,7 @@ const treeF = (x, y, k, z, s) => ({ type: 'Feature', properties: { k, z: z / 10,
 function loadDetail(rg) {
   if (OLD_RG.includes(rg)) {
     return DET.old ||= (async () => {
+      if (!STAGE1_DONE) await loadStage1();   // 主要資料先走，街道和小溪後面再載，不搶網路
       const get = async u => { try { const r = await fetch(u); return r.ok ? r.json() : null; } catch (e) { return null; } };
       // 略過未顯示的 tw/trees.json（省下 1.22MB 下載與解析）
       const [st] = await Promise.all([get('tw/streams.geojson'), ...OLD_RG.map(loadRoads)]);
@@ -2893,6 +2982,7 @@ function loadDetail(rg) {
     })();
   }
   return DET[rg] ||= (async () => {
+    if (!STAGE1_DONE) await loadStage1(); if (!D[rg]?.vill) return;
     let j; try { const r = await fetch(`tw/r/${rg}_d.json`); if (!r.ok) throw new Error(r.status); j = await r.json(); } catch (e) { DET[rg] = null; return; }
     if (j.v) { const g = topoGeoms(j.v); for (const f of D[rg].vill.features) f.geometry = g.get(f.properties.code) || f.geometry; }
     D.rivers.features.push(...(j.r2 || []).map(([n, a]) => ({ type: 'Feature', properties: { name: n, rank: 2, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })), ...(j.r3 || []).map(a => ({ type: 'Feature', properties: { name: '', rank: 3, rg }, geometry: { type: 'LineString', coordinates: unenc(a) } })));
@@ -2911,8 +3001,9 @@ function paintPlace() {   // 村里界晚到：把「你選的地方」補畫上
 const TILES = { has: null, pk: new Map() };
 function initTiles() {
   const T = D.tiles || { low: [], pack: [], dem: [] }; TILES.has = { b: new Set(T.low), p: new Set(T.pack), d: new Set(T.dem) }; const v = '?v=' + (D.tb?.version || 1);
-  const bin = async u => { const r = await fetch(u); if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); };
-  const pack = k => { let p = TILES.pk.get(k); if (!p) { p = fetch(`tw/base/p/${k}.json${v}`).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.json(); }).then(j => new Map(Object.entries(j).map(([id, s]) => [id, Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer]))); p.catch(() => TILES.pk.delete(k)); TILES.pk.set(k, p); if (TILES.pk.size > 40) TILES.pk.delete(TILES.pk.keys().next().value); } return p; };
+  const yieldNet = async () => { while (WANT && !STAGE1_DONE) await sleep(120); };   // 有人在等結果：底圖讓資料先走，地圖先用已經有的粗底圖
+  const bin = async u => { await yieldNet(); const r = await fetch(u); if (!r.ok) throw new Error('tile ' + r.status); return r.arrayBuffer(); };
+  const pack = k => { let p = TILES.pk.get(k); if (!p) { p = yieldNet().then(() => fetch(`tw/base/p/${k}.json${v}`)).then(r => { if (!r.ok) throw new Error('tile ' + r.status); return r.json(); }).then(j => new Map(Object.entries(j).map(([id, s]) => [id, Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer]))); p.catch(() => TILES.pk.delete(k)); TILES.pk.set(k, p); if (TILES.pk.size > 40) TILES.pk.delete(TILES.pk.keys().next().value); } return p; };
   maplibregl.addProtocol('twt', async q => {
     const [, kind, z, x, y] = /^twt:\/\/(\w)\/(\d+)\/(\d+)\/(\d+)/.exec(q.url), id = `${z}/${x}/${y}`, none = () => { const e = new Error('no tile'); e.status = 404; throw e; };
     if (kind === 'd') return TILES.has.d.has(id) ? { data: await bin(`tw/dem/${id}.png${v}`) } : none();
@@ -3018,8 +3109,13 @@ function destPt(pid) {   // 工廠用工廠自己的位置，其他用你選的�
   if (f && f.properties.locOk) return f.geometry.coordinates;
   const d = String(SEL?.fkey || '').startsWith('d-') && D.drinks?.features.find(x => x.properties.id === SEL.fkey); return d ? d.geometry.coordinates : selCenter();
 }
+const roadWait = pid => {   // 路網還在載：這段距離先不寫數字，免得寫了又改
+  const n = NODE.get(pid); if (!n || !SEL || SEL.kind === 'plant' || !SEL.feats.length) return false;
+  const c = destPt(pid), a = supplyPt(pid).slice(0, 2); if (distM(a, c) < 300) return false;
+  return !netOf([...new Set([rgOfPt(a), rgOfPt(c)])].filter(Boolean).sort().join('+') || REGION).g;
+};
 function refreshDeliver(pid) {   // 路網讀好了：把直線換成沿道路的線
-  if (!SEL || PRIMARY !== pid || !MAP_READY) return; const old = A.deliver, nw = deliverLine(pid); if (!nw?.properties.est) return;
+  if (!SEL || PRIMARY !== pid) return; const old = A.deliver, nw = deliverLine(pid); if (!nw?.properties.est || !MAP_READY) { renderSummary(); return; }
   A.deliver = nw; A.hl = A.hl.map(f => (f === old || (f.properties.kind === 'deliver' && f.properties.plant === pid) ? nw : f)); map.getSource('hl').setData(FC(A.hl)); A.flows = flowsOf(A.hl); renderSummary();
 }
 function openPen2(F, fly) {
@@ -3033,7 +3129,7 @@ function openPen2(F, fly) {
 const PKS = { on: null, flows: [], marks: [], busy: false }, PK_C = { raw: '#467a73', tap: '#0f5c78', waste: '#875e2b', out: '#875e2b', reuse: '#2b7a68', plan: '#6e9c8f' };
 const PK_N = { raw: '原水', tap: '自來水', waste: '用過的水', out: '處理後放流', reuse: '再生水', plan: '還沒完工' }, PK_RO = { plant: '淨水場', park: '園區', ww: '污水廠', rw: '再生水廠', weir: '取水站', res: '水庫' };
 function buildParks() {   // 「園區的水」這個入口裡的清單，依地方分組
-  const box = $('pkList'); if (!box || !D.pk) return;
+  const box = $('pkList'); if (!box) return; if (!D.pk) { box.innerHTML = '<p class="fine">園區資料沒有載到，請重新整理。</p>'; return; }
   box.innerHTML = ['hc', 'ml', 'tn', 'kh'].map(rg => [rg, D.pk.filter(p => p.rg === rg)]).filter(x => x[1].length).map(([rg, L]) => `<div class="sub">${esc(REGIONS[rg]?.name || '')}</div><div class="pkls">${L.map(p => `<button type="button" data-pk="${p.id}"><span><b>${esc(p.name)}</b><small>${esc(/^每天/.test(p.use) ? '用水' + p.use : p.use)}</small></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join('')}</div>`).join('');
   box.querySelectorAll('[data-pk]').forEach(b => { b.onclick = () => openPk(b.dataset.pk); }); pkNow();
 }
@@ -3089,5 +3185,5 @@ window.__tea = {
   onRegion: fn => { TEA_RG_CBS.push(fn); }
 };
 
-boot().catch(e => { console.error(e); $('updated').textContent = '資料讀取失敗，請重新整理'; });
+boot().catch(e => { console.error(e); $('updated').textContent = '地圖打不開'; LOAD.dead = true; syncWait(); });
 })();
