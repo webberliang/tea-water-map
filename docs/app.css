@@ -1729,6 +1729,7 @@ body.l3-on .rgpill { opacity: 0; pointer-events: none; }
   .dock[data-h="mid"] { max-height: 60%; }
   .dock[data-h="high"] { max-height: calc(100% - 64px); }
   .dock[data-h="walk"] { max-height: 52%; }
+  body.l3-on .dock[data-h="mid"]:has(#pn-layers:not([hidden])) { max-height: min(264px, 50%); }   /* 分層 3D 拉開時面板變矮，留到「收合」按鈕 */
 
   .grab {
     display: block;

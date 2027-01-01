@@ -809,7 +809,7 @@ function createCustomLayer(T3) {
       const minX = (dock && wide && !document.body.classList.contains('pn-closed'))
         ? Math.min(cw * 0.44, dock.getBoundingClientRect().right + 14) : 14;
       const maxRight = cw - (wide ? 64 : 14);
-      const minY = wide ? 72 : 66, maxY = ch - (wide ? 62 : 24);
+      const minY = wide ? 72 : 66, maxY = wide ? ch - 62 : dock && !document.body.classList.contains('pn-closed') ? dock.getBoundingClientRect().top - canvas.getBoundingClientRect().top - 8 : ch - 24;
       const v4 = new T3.Vector4();
       const layerVis = [], ptVis = [];
 
@@ -852,7 +852,7 @@ function createCustomLayer(T3) {
         const tries = [
           [0, 0], [0, -dy], [0, dy],
           [-dx, -4], [dx, -4], [-dx, dy], [dx, dy],
-          [0, -2 * dy], [0, 2 * dy]
+          [0, -2 * dy], [0, 2 * dy], [-2 * dx, 0], [-2 * dx, -dy], [-2 * dx, dy]
         ];
         let fx = bx, fy = by;
         for (const [ox, oy] of tries) {
@@ -959,15 +959,13 @@ async function pullDistrict(code, plantId) {
     syncLayerUI();
 
     // 鏡頭平滑傾斜對準被拉出分層的行政區（上方與右側預留空間給五層展開與編號標籤）
-    const pad = tea.pad();
     const isWide = window.innerWidth > 860;
+    if (!isWide && !$('pn-layers').hidden) tea.showPanel('layers');   // 手機：面板拉高過的話先放回矮的高度（app.css 的 body.l3-on），模型才有地方放
+    const pad = tea.pad(), room = map.getContainer().clientHeight - pad.top - pad.bottom;
     map.fitBounds([[D.box[0], D.box[1]], [D.box[2], D.box[3]]], {
-      padding: {
-        top: Math.max(pad.top + (isWide ? 185 : 120), isWide ? 245 : 150),
-        bottom: pad.bottom + 34,
-        left: pad.left + (isWide ? 28 : 16),
-        right: pad.right + (isWide ? 118 : 28)
-      },
+      padding: isWide
+        ? { top: Math.max(pad.top + 185, 245), bottom: pad.bottom + 34, left: pad.left + 28, right: pad.right + 118 }
+        : { top: pad.top + Math.round(room * .35), bottom: pad.bottom - 24, left: pad.left, right: pad.right },   // 手機：上面三成五留給拉開的五層，按看得到的高度算，不用固定像素
       pitch: 56, bearing: -16, duration: still ? 0 : 1200, essential: true
     });
     map.triggerRepaint();
