@@ -25,10 +25,18 @@ node .claude/skills/verify-tea-water-map/scripts/verify.mjs run
 | `--only menu,route,wait,l3` | 只跑某幾項，改小東西時用 |
 | `--view desktop` 或 `--view mobile` | 只跑一種寬度 |
 | `--town 高雄市三民區,基隆市仁愛區` | 換成別的鄉鎮；最後一個會拿來做等待卡和分層 3D |
-| `--url http://127.0.0.1:8000/` | 用已經開著的伺服器 |
+| `--url http://127.0.0.1:8000/` | 用已經開著的伺服器，也可以給線上網址 |
 | `--out <資料夾>` | 證據放到別的地方 |
 
 推之前要跑一次不加參數的。只跑一部分時，報告要寫明跑了哪些。
+
+上線之後檢查線上網站，等 GitHub Actions 發布成功再跑：
+
+```sh
+node .claude/skills/verify-tea-water-map/scripts/verify.mjs run --url https://webberliang.github.io/tea-water-map/
+```
+
+網址不是本機時，等檔案下載的時限是三倍，整趟最多 5 分鐘；平常大約 80 秒，網路慢會更久。線上沒有伺服器紀錄，所以會少一項。
 
 ## Launch
 
@@ -78,7 +86,7 @@ node .claude/skills/verify-tea-water-map/scripts/verify.mjs doctor --url http://
 要加檢查時：
 
 - 按按鈕用 `p.tap(選擇器)`。它真的按在畫面上那一點，被別的東西蓋住就會失敗。電腦用滑鼠事件，手機用觸控事件。
-- 等結果用 `p.until(說明, 毫秒, 函式)`，不要用固定秒數。
+- 等結果用 `p.until(說明, 毫秒, 函式)`，不要用固定秒數。要等檔案下載的，毫秒寫成 `net(毫秒)`，線上才等得夠久；只等畫面反應的不要放寬。
 - 鏡頭和底圖停下來用 `p.calm()`。
 - 可以讀 `window.__tea` 判斷狀態，**不可以**用它的 `setRegion`、`showPanel` 代替使用者的操作。
 
@@ -86,7 +94,7 @@ node .claude/skills/verify-tea-water-map/scripts/verify.mjs doctor --url http://
 
 放在 `.claude/skills/verify-tea-water-map/evidence/<日期-時間-編號>/`，不會進 git：
 
-- `report.json`：每一項過或沒過、細節、commit、`docs/` 有沒有還沒 commit 的修改、警告。
+- `report.json`：每一項過或沒過、細節（沒過時會列出還沒下載完的檔）、commit、`docs/` 有沒有還沒 commit 的修改、警告。
 - `<寬度>-<頁>-<順序>-<內容>.png`：操作後的畫面。沒過時另外有 `…-failed.png`。
 - `server.log`：伺服器收到的每一個要求和狀態碼。
 

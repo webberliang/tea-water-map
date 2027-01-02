@@ -19,7 +19,6 @@ const VIEWS = {
 };
 const FEATURES = ['menu', 'route', 'l3', 'wait'];
 const PAGES = 2;   // 同時開幾頁。內建顯示晶片上，三頁沒有比較快還會漏按，四頁只剩 0–2 格／秒
-const LIMIT = 150e3;   // 整趟最久多久，超過就收掉並算失敗
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sha = b => createHash('sha256').update(b).digest('hex').slice(0, 12);
 
@@ -30,6 +29,9 @@ for (let i = 0; i < rest.length; i++) {
   if (!['only', 'view', 'url', 'out', 'town'].includes(k) || rest[i + 1] === undefined) { console.error(`看不懂的參數：${rest[i]}`); process.exit(2); }
   opt[k] = rest[++i];
 }
+const REMOTE = !!opt.url && !/^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(new URL(opt.url).hostname);
+const net = ms => ms * (REMOTE ? 3 : 1);   // 要等檔案下載的地方用這個：線上每頁約 20 MB，比本機慢很多。只等畫面反應的地方不放寬
+const LIMIT = REMOTE ? 300e3 : 150e3;   // 整趟最久多久，超過就收掉並算失敗
 const pick = (v, all, what) => { const L = v ? v.split(',') : all, x = L.find(k => !all.includes(k)); if (x) { console.error(`沒有這個${what}：${x}（可以用 ${all.join('、')}）`); process.exit(2); } return L; };
 
 /* ---------- 找程式 ---------- */
@@ -118,7 +120,7 @@ function connect(url) {
 const WATCH_CANVAS = `(() => { window.__badInk = []; for (const C of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) { if (!C) continue; const f = C.prototype.fillText; C.prototype.fillText = function (t, ...a) { if (/undefined|NaN/.test(t)) window.__badInk.push(String(t)); return f.call(this, t, ...a); }; } })()`;
 
 class Page {
-  constructor(view, name, out) { Object.assign(this, { view, name, out, errors: [], warnings: [], net: [], reqs: new Map(), hold: null, held: [], shots: 0 }); }
+  constructor(view, name, out) { Object.assign(this, { view, name, out, errors: [], warnings: [], net: [], reqs: new Map(), busy: new Map(), hold: null, held: [], shots: 0 }); }
   async open(url, hold) {
     const c = own.cdp;
     this.ctx = (await c.send('Target.createBrowserContext')).browserContextId;
@@ -145,10 +147,15 @@ class Page {
       (p.type === 'warning' ? this.warnings : this.errors).push(p.args.map(a => a.value ?? a.description ?? '').join(' ').slice(0, 400));
     } else if (m === 'Runtime.exceptionThrown') this.errors.push((p.exceptionDetails.exception?.description || p.exceptionDetails.text).slice(0, 400));
     else if (m === 'Log.entryAdded' && p.entry.level === 'error') this.errors.push(`${p.entry.text} ${p.entry.url || ''}`.slice(0, 400));
-    else if (m === 'Network.requestWillBeSent') this.reqs.set(sid + p.requestId, p.request.url);
+    else if (m === 'Network.requestWillBeSent') { this.reqs.set(sid + p.requestId, p.request.url); if (/^http/.test(p.request.url)) this.busy.set(sid + p.requestId, Date.now()); }
+    else if (m === 'Network.loadingFinished') this.busy.delete(sid + p.requestId);
     else if (m === 'Network.responseReceived' && p.response.status >= 400) this.net.push(`${p.response.status} ${p.response.url}`);
-    else if (m === 'Network.loadingFailed' && !p.canceled && p.errorText !== 'net::ERR_ABORTED') this.net.push(`${p.errorText} ${this.reqs.get(sid + p.requestId) || ''}`);
+    else if (m === 'Network.loadingFailed') { this.busy.delete(sid + p.requestId); if (!p.canceled && p.errorText !== 'net::ERR_ABORTED') this.net.push(`${p.errorText} ${this.reqs.get(sid + p.requestId) || ''}`); }
     else if (m === 'Fetch.requestPaused') { if (this.hold) this.held.push(p.requestId); else this.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {}); }
+  }
+  stuck() {   // 超過 3 秒還沒下載完的檔，等最久的排前面
+    const L = [...this.busy].map(([k, t]) => [Math.round((Date.now() - t) / 1000), this.reqs.get(k)]).filter(([n]) => n >= 3).sort((a, b) => b[0] - a[0]);
+    return L.length ? `；還有 ${L.length} 個檔沒下載完：${L.slice(0, 3).map(([n, u]) => `${u.split('?')[0].split('/').slice(-3).join('/')}（${n} 秒）`).join('、')}` : '';
   }
   async release() { this.hold = null; await Promise.all(this.held.splice(0).map(requestId => this.send('Fetch.continueRequest', { requestId }))); }
   async run(f, ...a) {
@@ -176,14 +183,15 @@ class Page {
       await this.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } else for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await this.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 });
   }
-  choose(sel, label) {   // 原生下拉選單的清單不在網頁裡，無頭模式按不到：選好後送出和使用者一樣的 input、change
+  async choose(sel, label) {   // 原生下拉選單的清單不在網頁裡，無頭模式按不到：選好後送出和使用者一樣的 input、change
+    await this.until(`${sel} 裡有「${label}」`, net(10000), (s, t) => [...document.querySelector(s).options].some(o => o.textContent === t), sel, label);   // 選項要等地名表下載完才有
     return this.run((s, t) => {
       const e = document.querySelector(s), o = [...e.options].find(o => o.textContent === t);
-      if (!e.getClientRects().length || e.disabled) throw new Error(`${s} 看不到或不能選`); if (!o) throw new Error(`${s} 裡沒有「${t}」`);
+      if (!e.getClientRects().length || e.disabled) throw new Error(`${s} 看不到或不能選`);
       e.focus(); e.value = o.value; for (const k of ['input', 'change']) e.dispatchEvent(new Event(k, { bubbles: true }));
     }, sel, label);
   }
-  async calm(ms = 20000) {   // 只看底圖和地形：水路上的光點每 30 毫秒更新一次，areTilesLoaded() 幾乎永遠是 false
+  async calm(ms = net(20000)) {   // 只看底圖和地形：水路上的光點每 30 毫秒更新一次，areTilesLoaded() 幾乎永遠是 false
     const f = () => { const m = window.__tea?.map; if (!m) return '地圖還沒開'; const L = Object.entries(m.getStyle().sources).filter(([id, s]) => s.type.startsWith('raster') && !m.isSourceLoaded(id)).map(([id]) => id); return m.isMoving() ? '鏡頭還在動' : L.length ? `${L.join('、')} 還在載` : ''; };
     const t = Date.now(); let why; while ((why = await this.run(f))) { if (Date.now() - t > ms) throw new Error(`等了 ${ms / 1000} 秒地圖還沒停好：${why}`); await sleep(100); }
   }
@@ -232,17 +240,17 @@ const l3Size = async () => {   // 模型底面在畫面上多大，有沒有被�
 function makeJob(view, name, out, R, url) {
   const p = new Page(view, name, out), t0 = Date.now();
   const check = (feature, title, ok, detail, shot) => { R.push({ view, feature, name: title, ok: !!ok, detail, shot, at: +((Date.now() - t0) / 1000).toFixed(1) }); console.log(`${ok ? '✓' : '✗'} [${view}] ${title}${detail ? `：${detail}` : ''}`); };
-  const attempt = async (feature, title, f) => { try { await f(); return true; } catch (e) { check(feature, title, false, e.message.split('\n')[0], await p.shot('failed').catch(() => undefined)); return false; } };
+  const attempt = async (feature, title, f) => { try { await f(); return true; } catch (e) { check(feature, title, false, e.message.split('\n')[0] + p.stuck(), await p.shot('failed').catch(() => undefined)); return false; } };
   const clean = async (feature, title) => { const b = await p.bad(); check(feature, `${title}：沒有 undefined、NaN`, !b.length, b.join('｜')); };
-  const openHome = async () => { await p.until('首頁', 20000, shown, 'startBox'); await p.tap('[data-go="home"]'); await p.until('選地方的畫面', 5000, shown, 'entryHome'); };
-  const ready = async () => { await p.until('地圖', 30000, () => window.__tea?.ready); await p.calm(); };
+  const openHome = async () => { await p.until('首頁', net(20000), shown, 'startBox'); await p.tap('[data-go="home"]'); await p.until('選地方的畫面', 5000, shown, 'entryHome'); };
+  const ready = async () => { await p.until('地圖', net(30000), () => window.__tea?.ready); await p.calm(); };
   const finish = async () => {
     check('page', `Console 沒有錯誤（${name}）`, !p.errors.length, [...new Set(p.errors)].slice(0, 5).join('｜'));
     check('page', `沒有 404 或讀取失敗（${name}）`, !p.net.length, [...new Set(p.net)].slice(0, 5).join('｜') || `看了 ${p.reqs.size} 個要求`);
     R.warnings.push(...[...new Set(p.warnings)].map(w => `[${view}] ${w}`)); await p.close();
   };
   const choose = async (c, t) => { await p.choose('#selCounty', c); await p.choose('#selTown', t); };
-  const result = t => p.until(`${t}的結果`, 20000, t => document.getElementById('journeyCard').getClientRects().length && document.getElementById('jTitle').textContent.includes(t) && document.querySelectorAll('#jSteps > li').length, t);
+  const result = t => p.until(`${t}的結果`, net(20000), t => document.getElementById('journeyCard').getClientRects().length && document.getElementById('jTitle').textContent.includes(t) && document.querySelectorAll('#jSteps > li').length, t);
   const route = async (c, t, follow) => {   // 已經在結果頁：按最後一站 → 看全程 → 數站和線
     await clean('route', `${c}${t}`);
     const center = () => p.run(() => window.__tea.map.getCenter().toArray()); await p.calm(); const from = await center();   // 人也是看到畫面停好才按
@@ -265,12 +273,12 @@ function makeJob(view, name, out, R, url) {
 async function jobMenu(j, only, towns) {   // 首頁 → 縣市選單 → 接著換好幾個地方
   await j.open();
   const ok = await j.attempt('menu', '首頁和縣市選單', async () => {
-    const { p } = j; await j.ready(); await p.until('縣市名稱', 10000, () => [...document.querySelectorAll('.rgpill')].some(e => e.getClientRects().length));
+    const { p } = j; await j.ready(); await p.until('縣市名稱', net(10000), () => [...document.querySelectorAll('.rgpill')].some(e => e.getClientRects().length));
     if (only.includes('menu')) {
       const pills = await p.run(() => [...document.querySelectorAll('.rgpill')].filter(e => e.getClientRects().length).map(e => e.innerText.split('\n')[0].trim()));
       j.check('menu', '首頁地圖上有 20 區的名稱', pills.length === 20 && pills.every(Boolean), `${pills.length} 個：${pills.join('、')}`, await p.shot('home')); await j.clean('menu', '首頁');
     }
-    await j.openHome(); await p.run(() => window.__tea.readyP());   // 等全部地區的資料到，再數選單
+    await j.openHome(); await p.until('全部地區的資料', net(30000), () => Promise.race([window.__tea.readyP().then(() => true), new Promise(r => setTimeout(r, 200))]));   // 等全部地區的資料到，再數選單
     if (!only.includes('menu')) return;
     const L = await p.run(() => [...document.querySelectorAll('#selCounty option')].filter(o => o.value).map(o => o.textContent)), miss = COUNTIES.filter(c => !L.includes(c)), extra = L.filter(c => !COUNTIES.includes(c));
     j.check('menu', '縣市選單有 22 個', L.length === 22 && !miss.length && !extra.length, `${L.length} 個${miss.length ? `，少了 ${miss}` : ''}${extra.length ? `，多了 ${extra}` : ''}`, await p.shot('county-menu'));
@@ -296,7 +304,7 @@ async function jobLast(j, only, [c, t]) {   // 等待卡 → 變成水路 → �
   const cycle = (name, press) => j.attempt('l3', `分層 3D（${name}）`, async () => {
     await p.calm(); const before = await p.run(mapState);
     await press();
-    await p.until('五層拉開', 30000, () => document.body.classList.contains('l3-on') && document.getElementById('l3Toggle').getAttribute('aria-busy') !== 'true' && !window.__tea.map.isMoving());
+    await p.until('五層拉開', net(30000), () => document.body.classList.contains('l3-on') && document.getElementById('l3Toggle').getAttribute('aria-busy') !== 'true' && !window.__tea.map.isMoving());
     await sleep(900);   // 展開動畫
     const s = await p.run(l3State); j.check('l3', `分層 3D 拉得開（${name}）`, s.on && s.pressed && s.labels.length >= 5, `${s.labels.length} 個標籤：${s.labels.slice(0, 6).join('、')}`, await p.shot(`l3-open-${name}`));
     const z = await p.run(l3Size); j.check('l3', `分層 3D 模型夠大、沒被面板蓋住（${name}）`, z.ok, `底面 ${z.w}×${z.h} 像素${z.covered ? '，被面板蓋住' : ''}`);
@@ -344,7 +352,7 @@ async function run() {
   if (R.warnings.length) console.log(`\n警告 ${R.warnings.length} 則（不算失敗）：\n  ${R.warnings.slice(0, 6).join('\n  ')}`);
   if (fatal) console.log(`\n中途停下來：${fatal}`);
   if (left.length) console.log(`\n沒收乾淨的程序：${left.join('、')}`);
-  console.log(`\n${ok ? '全部通過' : `沒過 ${fails.length} 項`}：${R.length} 項檢查，${Math.round((Date.now() - t0) / 1000)} 秒\n證據 ${out}`);
+  console.log(`\n${ok ? '全部通過' : `${fatal ? '沒有跑完，' : ''}沒過 ${fails.length} 項`}：${R.length} 項檢查，${Math.round((Date.now() - t0) / 1000)} 秒\n證據 ${out}`);
   return ok ? 0 : 1;
 }
 
